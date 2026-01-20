@@ -1472,30 +1472,11 @@ async function subscribe(plan) {
             // Show error from server
             const errorMsg = data.error || 'Failed to create checkout session';
             console.error('Checkout error:', errorMsg);
-            alert('Error: ' + errorMsg + '\n\nFalling back to demo mode.');
-
-            // Demo mode fallback
-            if (confirm(`Demo mode: Upgrade to ${plan} plan? (Click OK to simulate)`)) {
-                currentUser.tier = plan;
-                userTier = plan;
-                localStorage.setItem('btcloantracker-user', JSON.stringify(currentUser));
-                updateUserUI();
-                closeModal('pricing-modal');
-                alert(`Upgraded to ${plan}!`);
-            }
+            alert('Error: ' + errorMsg + '\n\nPlease try again or contact support.');
         }
     } catch (err) {
         console.error('Subscribe error:', err);
-        alert('Network error: ' + err.message + '\n\nFalling back to demo mode.');
-
-        // Demo mode fallback
-        if (confirm(`Demo mode: Upgrade to ${plan} plan?`)) {
-            currentUser.tier = plan;
-            userTier = plan;
-            localStorage.setItem('btcloantracker-user', JSON.stringify(currentUser));
-            updateUserUI();
-            closeModal('pricing-modal');
-        }
+        alert('Network error: ' + err.message + '\n\nPlease try again.');
     } finally {
         // Re-enable buttons
         buttons.forEach(btn => btn.disabled = false);
