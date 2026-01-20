@@ -1,0 +1,2471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bitcoin Loan / Dividend Wheel Tracker</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-primary: #0d1117;
+            --bg-secondary: #161b22;
+            --bg-tertiary: #1c2128;
+            --border: #21262d;
+            --border-light: #30363d;
+            --text-primary: #f0f6fc;
+            --text-secondary: #c9d1d9;
+            --text-muted: #8b949e;
+            --green: #3fb950;
+            --green-dim: rgba(63, 185, 80, 0.15);
+            --red: #f85149;
+            --red-dim: rgba(248, 81, 73, 0.15);
+            --yellow: #d29922;
+            --yellow-dim: rgba(210, 153, 34, 0.15);
+            --blue: #58a6ff;
+            --blue-dim: rgba(88, 166, 255, 0.15);
+            --orange: #f78166;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-secondary);
+            line-height: 1.5;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 24px;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 0 24px;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 24px;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        h1 {
+            font-size: 1.375rem;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .price-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--bg-secondary);
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 0.8125rem;
+        }
+
+        .price-badge .label {
+            color: var(--text-muted);
+        }
+
+        .price-badge .value {
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 4px;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 32px;
+            overflow-x: auto;
+        }
+
+        .tab {
+            padding: 12px 16px;
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            font-size: 0.875rem;
+            white-space: nowrap;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s;
+        }
+
+        .tab:hover {
+            color: var(--text-secondary);
+        }
+
+        .tab.active {
+            color: var(--text-primary);
+            border-bottom-color: var(--orange);
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        /* Section styling */
+        .section {
+            margin-bottom: 40px;
+        }
+
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .section-title {
+            font-size: 0.6875rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        /* Two column layout */
+        .two-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+        }
+
+        @media (max-width: 1024px) {
+            .two-col {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Cards */
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 20px;
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .card-title {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        .card-badge {
+            font-size: 0.6875rem;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-weight: 500;
+        }
+
+        .badge-green {
+            background: var(--green-dim);
+            color: var(--green);
+        }
+
+        .badge-red {
+            background: var(--red-dim);
+            color: var(--red);
+        }
+
+        .badge-yellow {
+            background: var(--yellow-dim);
+            color: var(--yellow);
+        }
+
+        .badge-blue {
+            background: var(--blue-dim);
+            color: var(--blue);
+        }
+
+        /* Metrics */
+        .metric {
+            margin-bottom: 16px;
+        }
+
+        .metric:last-child {
+            margin-bottom: 0;
+        }
+
+        .metric-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .metric-label {
+            font-size: 0.8125rem;
+            color: var(--text-muted);
+        }
+
+        .metric-value {
+            font-size: 0.9375rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .metric-big {
+            font-size: 1.75rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 4px;
+        }
+
+        .metric-sub {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .positive { color: var(--green) !important; }
+        .negative { color: var(--red) !important; }
+        .warning { color: var(--yellow) !important; }
+
+        /* Trend arrows */
+        .trend-up::before {
+            content: "↑";
+            color: var(--green);
+            margin-right: 4px;
+            font-weight: bold;
+        }
+
+        .trend-down::before {
+            content: "↓";
+            color: var(--red);
+            margin-right: 4px;
+            font-weight: bold;
+        }
+
+        .trend-flat::before {
+            content: "→";
+            color: var(--text-muted);
+            margin-right: 4px;
+        }
+
+        /* Progress bar */
+        .progress-container {
+            margin-top: 8px;
+        }
+
+        .progress-bar {
+            height: 6px;
+            background: var(--border);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            border-radius: 3px;
+            transition: width 0.3s ease;
+        }
+
+        .progress-fill.green { background: var(--green); }
+        .progress-fill.yellow { background: var(--yellow); }
+        .progress-fill.red { background: var(--red); }
+        .progress-fill.blue { background: var(--blue); }
+
+        .progress-labels {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 4px;
+            font-size: 0.6875rem;
+            color: var(--text-muted);
+        }
+
+        /* Sparkline */
+        .sparkline-container {
+            height: 40px;
+            margin-top: 8px;
+        }
+
+        /* Insight boxes */
+        .insight-box {
+            background: var(--bg-tertiary);
+            border-left: 3px solid var(--blue);
+            padding: 12px 16px;
+            margin-bottom: 12px;
+            border-radius: 0 6px 6px 0;
+            font-size: 0.8125rem;
+        }
+
+        .insight-box.success {
+            border-left-color: var(--green);
+        }
+
+        .insight-box.warning {
+            border-left-color: var(--yellow);
+        }
+
+        .insight-box.danger {
+            border-left-color: var(--red);
+        }
+
+        .insight-icon {
+            margin-right: 8px;
+        }
+
+        /* Tooltip */
+        .tooltip-trigger {
+            position: relative;
+            cursor: help;
+            border-bottom: 1px dotted var(--text-muted);
+        }
+
+        .tooltip-trigger:hover .tooltip-content {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .tooltip-content {
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-light);
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            white-space: nowrap;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.2s;
+            z-index: 100;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+        }
+
+        /* Safety score gauge */
+        .safety-gauge {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-top: 12px;
+        }
+
+        .gauge-visual {
+            flex: 1;
+            height: 8px;
+            background: linear-gradient(to right, var(--green), var(--yellow), var(--red));
+            border-radius: 4px;
+            position: relative;
+        }
+
+        .gauge-marker {
+            position: absolute;
+            top: -4px;
+            width: 16px;
+            height: 16px;
+            background: var(--text-primary);
+            border-radius: 50%;
+            border: 2px solid var(--bg-secondary);
+            transform: translateX(-50%);
+        }
+
+        .gauge-value {
+            font-size: 1.25rem;
+            font-weight: 700;
+            min-width: 60px;
+            text-align: right;
+        }
+
+        /* Category breakdown */
+        .category-bar {
+            display: flex;
+            height: 8px;
+            border-radius: 4px;
+            overflow: hidden;
+            margin: 12px 0;
+        }
+
+        .category-segment {
+            transition: width 0.3s ease;
+        }
+
+        .category-legend {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.75rem;
+        }
+
+        .legend-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+
+        /* Tables */
+        .table-container {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.8125rem;
+        }
+
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+        }
+
+        th {
+            background: var(--bg-tertiary);
+            color: var(--text-muted);
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 0.6875rem;
+            letter-spacing: 0.5px;
+            position: sticky;
+            top: 0;
+        }
+
+        tr:hover {
+            background: var(--bg-tertiary);
+        }
+
+        input[type="number"],
+        input[type="text"],
+        input[type="date"],
+        select {
+            background: var(--bg-primary);
+            border: 1px solid var(--border-light);
+            border-radius: 4px;
+            padding: 6px 10px;
+            color: var(--text-secondary);
+            font-size: 0.8125rem;
+            width: 100%;
+        }
+
+        input:focus,
+        select:focus {
+            outline: none;
+            border-color: var(--blue);
+        }
+
+        .editable {
+            background: var(--bg-primary);
+            border: 1px solid transparent;
+            padding: 4px 8px;
+            border-radius: 4px;
+            cursor: pointer;
+            width: 80px;
+        }
+
+        .editable:hover {
+            border-color: var(--border-light);
+        }
+
+        .editable:focus {
+            border-color: var(--blue);
+            outline: none;
+        }
+
+        /* Chart container */
+        .chart-container {
+            position: relative;
+            height: 250px;
+        }
+
+        .chart-container.tall {
+            height: 350px;
+        }
+
+        /* Buttons */
+        button {
+            background: #238636;
+            color: #fff;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.8125rem;
+            font-weight: 500;
+            transition: background 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        button:hover {
+            background: #2ea043;
+        }
+
+        button.secondary {
+            background: var(--bg-tertiary);
+            color: var(--text-secondary);
+        }
+
+        button.secondary:hover {
+            background: var(--border-light);
+        }
+
+        button.small {
+            padding: 4px 10px;
+            font-size: 0.75rem;
+        }
+
+        button.danger {
+            background: transparent;
+            color: var(--red);
+            padding: 4px 8px;
+        }
+
+        button.danger:hover {
+            background: var(--red-dim);
+        }
+
+        /* Form */
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 16px;
+            margin-bottom: 16px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .form-group label {
+            font-size: 0.6875rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        /* Summary cards row */
+        .summary-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .summary-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 16px;
+            text-align: center;
+        }
+
+        .summary-label {
+            font-size: 0.6875rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 4px;
+        }
+
+        .summary-value {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        /* Ticker cell */
+        .ticker-cell {
+            font-weight: 600;
+            color: var(--blue);
+        }
+
+        /* Interest tracking table */
+        .scroll-table {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        /* Actions row */
+        .actions {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        /* Refresh indicator */
+        .refresh-indicator {
+            font-size: 0.6875rem;
+            color: var(--text-muted);
+        }
+
+        .refresh-indicator.loading {
+            color: var(--yellow);
+        }
+
+        /* Grid layouts */
+        .grid-3 {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+        }
+
+        .grid-4 {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+        }
+
+        @media (max-width: 768px) {
+            .grid-3, .grid-4 {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .grid-3, .grid-4 {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Divider */
+        .divider {
+            height: 1px;
+            background: var(--border);
+            margin: 16px 0;
+        }
+
+        /* Loading spinner */
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .spinner {
+            width: 14px;
+            height: 14px;
+            border: 2px solid var(--border);
+            border-top-color: var(--blue);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        textarea {
+            background: var(--bg-primary);
+            border: 1px solid var(--border-light);
+            border-radius: 4px;
+            padding: 6px 10px;
+            color: var(--text-secondary);
+            font-size: 0.8125rem;
+            width: 100%;
+            resize: vertical;
+            min-height: 60px;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: var(--blue);
+        }
+
+        /* Benchmark comparison */
+        .benchmark {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .benchmark:last-child {
+            border-bottom: none;
+        }
+
+        .benchmark-label {
+            font-size: 0.8125rem;
+            color: var(--text-muted);
+        }
+
+        .benchmark-value {
+            font-weight: 600;
+            font-size: 0.875rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="header-left">
+                <h1>Dividend Wheel Tracker</h1>
+                <div class="price-badge">
+                    <span class="label">BTC</span>
+                    <span class="value" id="header-btc-price">$--</span>
+                    <span id="btc-change" class="positive">--</span>
+                </div>
+                <span class="refresh-indicator" id="refresh-status">Last updated: --</span>
+            </div>
+            <div class="header-actions">
+                <button class="secondary small" onclick="refreshPrices()" id="refresh-btn">
+                    <span>↻</span> Refresh Prices
+                </button>
+                <button class="secondary small" onclick="exportData()">Export</button>
+                <button class="secondary small" onclick="document.getElementById('importFile').click()">Import</button>
+                <input type="file" id="importFile" style="display:none" accept=".json" onchange="importData(event)">
+            </div>
+        </header>
+
+        <div class="tabs">
+            <button class="tab active" onclick="switchTab('dashboard')">Dashboard</button>
+            <button class="tab" onclick="switchTab('btc-loan')">BTC Loan</button>
+            <button class="tab" onclick="switchTab('high-yield')">High Yield Weekly</button>
+            <button class="tab" onclick="switchTab('stabilizers')">Stabilizers Monthly</button>
+            <button class="tab" onclick="switchTab('growth')">Growth Quarterly</button>
+            <button class="tab" onclick="switchTab('dividends-log')">Dividends Log</button>
+        </div>
+
+        <!-- Dashboard Tab -->
+        <div id="dashboard" class="tab-content active">
+
+            <!-- Section 1: Portfolio Snapshot -->
+            <div class="section">
+                <div class="section-header">
+                    <span class="section-title">Portfolio Snapshot</span>
+                </div>
+                <div class="grid-4">
+                    <div class="card">
+                        <div class="metric-label">Total Market Value</div>
+                        <div class="metric-big" id="snap-market-value">$0</div>
+                        <div class="metric-sub" id="snap-market-change"></div>
+                    </div>
+                    <div class="card">
+                        <div class="metric-label">Cost Basis</div>
+                        <div class="metric-big" id="snap-cost-basis">$0</div>
+                    </div>
+                    <div class="card">
+                        <div class="metric-label">Unrealized Gain/Loss</div>
+                        <div class="metric-big" id="snap-unrealized">$0</div>
+                        <div class="metric-sub" id="snap-unrealized-pct"></div>
+                    </div>
+                    <div class="card">
+                        <div class="metric-label">Total Dividends Received</div>
+                        <div class="metric-big positive" id="snap-dividends">$0</div>
+                        <div class="metric-sub" id="snap-dividend-sub"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Section 2: Loan & Wheel Performance + Income -->
+            <div class="section">
+                <div class="section-header">
+                    <span class="section-title">Performance & Income</span>
+                </div>
+                <div class="two-col">
+                    <!-- Left: Performance Metrics -->
+                    <div>
+                        <div class="card" style="margin-bottom: 16px;">
+                            <div class="card-header">
+                                <span class="card-title">Loan & Wheel Performance</span>
+                                <span class="card-badge badge-blue" id="perf-badge">Active</span>
+                            </div>
+
+                            <div class="metric">
+                                <div class="metric-row">
+                                    <span class="metric-label">BTC Loan Locked Price</span>
+                                    <span class="metric-value" id="perf-locked-price">$0</span>
+                                </div>
+                            </div>
+
+                            <div class="metric">
+                                <div class="metric-row">
+                                    <span class="metric-label">Current BTC Price</span>
+                                    <span class="metric-value">
+                                        <span id="perf-current-btc">$0</span>
+                                        <span class="card-badge" id="perf-btc-badge">--</span>
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div class="divider"></div>
+
+                            <div class="metric">
+                                <div class="metric-row">
+                                    <span class="metric-label">Wheel Total Return</span>
+                                    <span class="metric-value" id="perf-wheel-return">$0</span>
+                                </div>
+                            </div>
+
+                            <div class="metric">
+                                <div class="metric-row">
+                                    <span class="metric-label">% Return on Loan</span>
+                                    <span class="metric-value" id="perf-return-pct">0%</span>
+                                </div>
+                                <div class="progress-container">
+                                    <div class="progress-bar">
+                                        <div class="progress-fill green" id="return-progress" style="width: 0%"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Safety Score Card -->
+                        <div class="card">
+                            <div class="card-header">
+                                <span class="card-title">
+                                    <span class="tooltip-trigger">
+                                        Wheel Safety Score
+                                        <span class="tooltip-content">How much BTC can drop before liquidation. Higher = safer.</span>
+                                    </span>
+                                </span>
+                                <span class="card-badge" id="safety-badge">--</span>
+                            </div>
+
+                            <div class="safety-gauge">
+                                <div class="gauge-visual">
+                                    <div class="gauge-marker" id="safety-marker" style="left: 50%"></div>
+                                </div>
+                                <div class="gauge-value" id="safety-score-value">--</div>
+                            </div>
+
+                            <div class="metric" style="margin-top: 16px;">
+                                <div class="metric-row">
+                                    <span class="metric-label">
+                                        <span class="tooltip-trigger">
+                                            BTC Drop to Liquidation
+                                            <span class="tooltip-content">BTC price must fall this % before your collateral is liquidated</span>
+                                        </span>
+                                    </span>
+                                    <span class="metric-value" id="drop-to-liq">--</span>
+                                </div>
+                            </div>
+
+                            <div class="metric">
+                                <div class="metric-row">
+                                    <span class="metric-label">
+                                        <span class="tooltip-trigger">
+                                            Net Positive Weekly
+                                            <span class="tooltip-content">Weekly dividends minus weekly interest cost</span>
+                                        </span>
+                                    </span>
+                                    <span class="metric-value" id="net-positive-weekly">$0</span>
+                                </div>
+                            </div>
+
+                            <div class="metric">
+                                <div class="metric-row">
+                                    <span class="metric-label">Interest as % of Dividends</span>
+                                    <span class="metric-value" id="interest-div-pct">0%</span>
+                                </div>
+                                <div class="progress-container">
+                                    <div class="progress-bar">
+                                        <div class="progress-fill" id="interest-progress" style="width: 0%"></div>
+                                    </div>
+                                    <div class="progress-labels">
+                                        <span>Good (low)</span>
+                                        <span>Risk (high)</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right: Income Metrics -->
+                    <div>
+                        <div class="card" style="margin-bottom: 16px;">
+                            <div class="card-header">
+                                <span class="card-title">Income & Run Rate</span>
+                            </div>
+
+                            <div class="metric">
+                                <div class="metric-row">
+                                    <span class="metric-label">Weekly Dividends (Last 7 Days)</span>
+                                    <span class="metric-value positive" id="income-weekly">$0</span>
+                                </div>
+                                <div class="sparkline-container">
+                                    <canvas id="weeklySparkline"></canvas>
+                                </div>
+                            </div>
+
+                            <div class="divider"></div>
+
+                            <div class="metric">
+                                <div class="metric-row">
+                                    <span class="metric-label">Monthly Dividends</span>
+                                    <span class="metric-value">
+                                        <span id="income-monthly">$0</span>
+                                        <span id="monthly-trend" class="trend-up"></span>
+                                    </span>
+                                </div>
+                                <div class="sparkline-container">
+                                    <canvas id="monthlySparkline"></canvas>
+                                </div>
+                            </div>
+
+                            <div class="divider"></div>
+
+                            <div class="metric">
+                                <div class="metric-row">
+                                    <span class="metric-label">Projected Annual Run Rate</span>
+                                    <span class="metric-value" id="income-annual">$0</span>
+                                </div>
+                            </div>
+
+                            <div class="metric">
+                                <div class="metric-row">
+                                    <span class="metric-label">Daily Run Rate</span>
+                                    <span class="metric-value" id="income-daily">$0</span>
+                                </div>
+                            </div>
+
+                            <div class="metric">
+                                <div class="metric-row">
+                                    <span class="metric-label">Run Rate vs Cost Basis</span>
+                                    <span class="metric-value" id="run-rate-yield">0%</span>
+                                </div>
+                                <div class="progress-container">
+                                    <div class="progress-bar">
+                                        <div class="progress-fill blue" id="yield-progress" style="width: 0%"></div>
+                                    </div>
+                                    <div class="progress-labels">
+                                        <span>0%</span>
+                                        <span id="yield-target">Target: 50%</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Category Breakdown Card -->
+                        <div class="card">
+                            <div class="card-header">
+                                <span class="card-title">Dividend Sources</span>
+                            </div>
+                            <div class="category-bar">
+                                <div class="category-segment" id="cat-hy" style="background: var(--green); width: 60%"></div>
+                                <div class="category-segment" id="cat-stab" style="background: var(--blue); width: 25%"></div>
+                                <div class="category-segment" id="cat-growth" style="background: var(--orange); width: 15%"></div>
+                            </div>
+                            <div class="category-legend">
+                                <div class="legend-item">
+                                    <div class="legend-dot" style="background: var(--green)"></div>
+                                    <span>High Yield <span id="cat-hy-pct">60%</span></span>
+                                </div>
+                                <div class="legend-item">
+                                    <div class="legend-dot" style="background: var(--blue)"></div>
+                                    <span>Stabilizers <span id="cat-stab-pct">25%</span></span>
+                                </div>
+                                <div class="legend-item">
+                                    <div class="legend-dot" style="background: var(--orange)"></div>
+                                    <span>Growth <span id="cat-growth-pct">15%</span></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Section 3: Insights -->
+            <div class="section">
+                <div class="section-header">
+                    <span class="section-title">Insights</span>
+                </div>
+                <div id="insights-container">
+                    <!-- Dynamically populated -->
+                </div>
+            </div>
+
+            <!-- Section 4: Dividend Growth Trend -->
+            <div class="section">
+                <div class="section-header">
+                    <span class="section-title">Dividend Growth Trend</span>
+                </div>
+                <div class="two-col">
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">Monthly Dividends with Forecast</span>
+                        </div>
+                        <div class="chart-container tall">
+                            <canvas id="dividendChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">Benchmarks</span>
+                        </div>
+
+                        <div class="benchmark">
+                            <span class="benchmark-label">BTC Price Change Since Lock</span>
+                            <span class="benchmark-value" id="bench-btc-change">--</span>
+                        </div>
+
+                        <div class="benchmark">
+                            <span class="benchmark-label">Run Rate % of Cost Basis</span>
+                            <span class="benchmark-value" id="bench-run-rate">--</span>
+                        </div>
+
+                        <div class="benchmark">
+                            <span class="benchmark-label">Loan Payoff Progress (Dividends)</span>
+                            <span class="benchmark-value" id="bench-payoff">--</span>
+                        </div>
+
+                        <div class="benchmark">
+                            <span class="benchmark-label">Days to Cover Loan (at current rate)</span>
+                            <span class="benchmark-value" id="bench-days-payoff">--</span>
+                        </div>
+
+                        <div class="benchmark">
+                            <span class="benchmark-label">MoM Dividend Growth</span>
+                            <span class="benchmark-value" id="bench-mom-growth">--</span>
+                        </div>
+
+                        <div class="benchmark">
+                            <span class="benchmark-label">3-Month Avg Monthly Dividends</span>
+                            <span class="benchmark-value" id="bench-3mo-avg">--</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Section 5: Section Values -->
+            <div class="section">
+                <div class="section-header">
+                    <span class="section-title">Section Breakdown</span>
+                </div>
+                <div class="grid-3">
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">High Yield Weekly</span>
+                        </div>
+                        <div class="metric-big" id="sect-hy-value">$0</div>
+                        <div class="metric-sub">Market Value</div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">Stabilizers Monthly</span>
+                        </div>
+                        <div class="metric-big" id="sect-stab-value">$0</div>
+                        <div class="metric-sub">Market Value</div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">Growth Quarterly</span>
+                        </div>
+                        <div class="metric-big" id="sect-growth-value">$0</div>
+                        <div class="metric-sub">Market Value</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- BTC Loan Tab -->
+        <div id="btc-loan" class="tab-content">
+            <div class="two-col">
+                <div class="card">
+                    <div class="card-title" style="margin-bottom: 16px;">Loan Overview</div>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>Current BTC Price</label>
+                            <input type="number" id="btc-current-price" value="97500" onchange="updateLoanCalculations()">
+                        </div>
+                        <div class="form-group">
+                            <label>Loan Start Date</label>
+                            <input type="date" id="btc-start-date" value="2024-12-01" onchange="updateLoanCalculations()">
+                        </div>
+                        <div class="form-group">
+                            <label>Loan Start BTC Price</label>
+                            <input type="number" id="btc-start-price" value="95000" onchange="updateLoanCalculations()">
+                        </div>
+                        <div class="form-group">
+                            <label>Initial Loan Amount</label>
+                            <input type="number" id="btc-initial-loan" value="50000" onchange="updateLoanCalculations()">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-title" style="margin-bottom: 16px;">Current Status</div>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>Current Loan Owed</label>
+                            <input type="number" id="btc-loan-owed" value="50250" onchange="updateLoanCalculations()">
+                        </div>
+                        <div class="form-group">
+                            <label>Collateral BTC</label>
+                            <input type="number" id="btc-collateral" value="1.5" step="0.001" onchange="updateLoanCalculations()">
+                        </div>
+                        <div class="form-group">
+                            <label>Interest Rate (APR %)</label>
+                            <input type="number" id="btc-interest-rate" value="12.5" step="0.1" onchange="updateLoanCalculations()">
+                        </div>
+                        <div class="form-group">
+                            <label>Unapplied USDC</label>
+                            <input type="number" id="btc-unapplied-usdc" value="0" onchange="updateLoanCalculations()">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid-4" style="margin-top: 16px;">
+                <div class="card">
+                    <div class="metric-label">Collateral Value</div>
+                    <div class="metric-big" id="btc-collateral-value">$0</div>
+                </div>
+                <div class="card">
+                    <div class="metric-label">Current LTV%</div>
+                    <div class="metric-big" id="btc-ltv">0%</div>
+                </div>
+                <div class="card">
+                    <div class="metric-label">Liquidation Price</div>
+                    <div class="metric-big negative" id="btc-liquidation">$0</div>
+                </div>
+                <div class="card">
+                    <div class="metric-label">Monthly Interest</div>
+                    <div class="metric-big" id="btc-monthly-interest">$0</div>
+                </div>
+            </div>
+
+            <div class="card" style="margin-top: 24px;">
+                <div class="card-header">
+                    <span class="card-title">Variable Interest Rate Tracking</span>
+                    <button class="small" onclick="addInterestEntry()">+ Add Entry</button>
+                </div>
+                <div class="table-container scroll-table">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>APR%</th>
+                                <th>BTC Price</th>
+                                <th>Owed</th>
+                                <th>Unapplied USDC</th>
+                                <th>Projected</th>
+                                <th>LTV%</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="interestTableBody">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="card" style="margin-top: 24px;">
+                <div class="card-title" style="margin-bottom: 16px;">Interest Rate Trend</div>
+                <div class="chart-container">
+                    <canvas id="interestChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- High Yield Weekly Tab -->
+        <div id="high-yield" class="tab-content">
+            <div class="summary-row">
+                <div class="summary-card">
+                    <div class="summary-label">Total Market Value</div>
+                    <div class="summary-value" id="hy-total-value">$0</div>
+                </div>
+                <div class="summary-card">
+                    <div class="summary-label">Total Weekly Dividends</div>
+                    <div class="summary-value positive" id="hy-total-dividends">$0</div>
+                </div>
+                <div class="summary-card">
+                    <div class="summary-label">Total Unrealized G/L</div>
+                    <div class="summary-value" id="hy-total-gl">$0</div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">High Yield Weekly Positions</span>
+                    <button class="small" onclick="addHighYieldStock()">+ Add Stock</button>
+                </div>
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Ticker</th>
+                                <th>Shares</th>
+                                <th>Price</th>
+                                <th>Market Value</th>
+                                <th>Cost Basis</th>
+                                <th>Unrealized</th>
+                                <th>Div/Share</th>
+                                <th>Freq</th>
+                                <th>Weekly Div</th>
+                                <th>Total Return</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="highYieldBody">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Stabilizers Monthly Tab -->
+        <div id="stabilizers" class="tab-content">
+            <div class="summary-row">
+                <div class="summary-card">
+                    <div class="summary-label">Total Market Value</div>
+                    <div class="summary-value" id="stab-total-value">$0</div>
+                </div>
+                <div class="summary-card">
+                    <div class="summary-label">Total Monthly Dividends</div>
+                    <div class="summary-value positive" id="stab-total-dividends">$0</div>
+                </div>
+                <div class="summary-card">
+                    <div class="summary-label">Total Unrealized G/L</div>
+                    <div class="summary-value" id="stab-total-gl">$0</div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">Stabilizer Positions</span>
+                    <button class="small" onclick="addStabilizerStock()">+ Add Stock</button>
+                </div>
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Ticker</th>
+                                <th>Shares</th>
+                                <th>Price</th>
+                                <th>Market Value</th>
+                                <th>Cost Basis</th>
+                                <th>Unrealized</th>
+                                <th>Div/Share</th>
+                                <th>Freq</th>
+                                <th>Monthly Div</th>
+                                <th>Total Return</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="stabilizersBody">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Growth Quarterly Tab -->
+        <div id="growth" class="tab-content">
+            <div class="summary-row">
+                <div class="summary-card">
+                    <div class="summary-label">Total Market Value</div>
+                    <div class="summary-value" id="growth-total-value">$0</div>
+                </div>
+                <div class="summary-card">
+                    <div class="summary-label">Total Quarterly Dividends</div>
+                    <div class="summary-value positive" id="growth-total-dividends">$0</div>
+                </div>
+                <div class="summary-card">
+                    <div class="summary-label">Total Unrealized G/L</div>
+                    <div class="summary-value" id="growth-total-gl">$0</div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">Growth Positions</span>
+                    <button class="small" onclick="addGrowthStock()">+ Add Stock</button>
+                </div>
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Ticker</th>
+                                <th>Shares</th>
+                                <th>Price</th>
+                                <th>Market Value</th>
+                                <th>Cost Basis</th>
+                                <th>Unrealized</th>
+                                <th>Div/Share</th>
+                                <th>Freq</th>
+                                <th>Quarterly Div</th>
+                                <th>Total Return</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="growthBody">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Dividends Log Tab -->
+        <div id="dividends-log" class="tab-content">
+            <div class="card" style="margin-bottom: 24px;">
+                <div class="card-title" style="margin-bottom: 16px;">Log New Dividend</div>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Dividend Date</label>
+                        <input type="date" id="div-date">
+                    </div>
+                    <div class="form-group">
+                        <label>Ticker</label>
+                        <select id="div-ticker">
+                            <option value="">Select...</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Dividend Amount</label>
+                        <input type="number" id="div-amount" step="0.01" placeholder="0.00">
+                    </div>
+                    <div class="form-group">
+                        <label>Notes</label>
+                        <input type="text" id="div-notes" placeholder="Optional notes">
+                    </div>
+                </div>
+                <button onclick="logDividend()">+ Log Dividend</button>
+            </div>
+
+            <div class="summary-row">
+                <div class="summary-card">
+                    <div class="summary-label">Total Dividends Received</div>
+                    <div class="summary-value positive" id="log-total-dividends">$0</div>
+                </div>
+                <div class="summary-card">
+                    <div class="summary-label">This Month</div>
+                    <div class="summary-value" id="log-this-month">$0</div>
+                </div>
+                <div class="summary-card">
+                    <div class="summary-label">Total Entries</div>
+                    <div class="summary-value" id="log-entry-count">0</div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title" style="margin-bottom: 16px;">Dividend History</div>
+                <div class="table-container scroll-table" style="max-height: 500px;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Timestamp</th>
+                                <th>Date</th>
+                                <th>Ticker</th>
+                                <th>Amount</th>
+                                <th>Month</th>
+                                <th>Notes</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="dividendsLogBody">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Data Store
+        let data = {
+            btcLoan: {
+                currentPrice: 97500,
+                startDate: '2024-12-01',
+                startPrice: 95000,
+                initialLoan: 50000,
+                loanOwed: 50250,
+                collateral: 1.5,
+                interestRate: 12.5,
+                unappliedUsdc: 0
+            },
+            highYield: [
+                { ticker: 'HOOY', shares: 100, price: 18.50, costBasis: 1750, divPerShare: 0.35, frequency: 'Weekly' },
+                { ticker: 'PLTY', shares: 150, price: 22.30, costBasis: 3200, divPerShare: 0.42, frequency: 'Weekly' },
+                { ticker: 'NVDY', shares: 80, price: 25.10, costBasis: 1900, divPerShare: 0.38, frequency: 'Weekly' },
+                { ticker: 'HOOW', shares: 120, price: 19.75, costBasis: 2250, divPerShare: 0.32, frequency: 'Weekly' },
+                { ticker: 'PLTW', shares: 90, price: 21.40, costBasis: 1850, divPerShare: 0.40, frequency: 'Weekly' },
+                { ticker: 'GLDW', shares: 75, price: 24.80, costBasis: 1800, divPerShare: 0.28, frequency: 'Weekly' },
+                { ticker: 'MSTY', shares: 200, price: 28.90, costBasis: 5500, divPerShare: 0.55, frequency: 'Weekly' },
+                { ticker: 'BLOX', shares: 60, price: 15.20, costBasis: 880, divPerShare: 0.25, frequency: 'Weekly' },
+                { ticker: 'MAGY', shares: 110, price: 17.60, costBasis: 1850, divPerShare: 0.30, frequency: 'Weekly' }
+            ],
+            stabilizers: [
+                { ticker: 'QQQI', shares: 50, price: 52.40, costBasis: 2500, divPerShare: 1.20, frequency: 'Monthly' },
+                { ticker: 'GLDI', shares: 80, price: 18.90, costBasis: 1450, divPerShare: 0.45, frequency: 'Monthly' },
+                { ticker: 'XLVI', shares: 40, price: 48.30, costBasis: 1850, divPerShare: 0.95, frequency: 'Monthly' },
+                { ticker: 'BTCI', shares: 30, price: 35.70, costBasis: 1000, divPerShare: 0.75, frequency: 'Monthly' }
+            ],
+            growth: [
+                { ticker: 'VOO', shares: 10, price: 545.20, costBasis: 5200, divPerShare: 1.75, frequency: 'Quarterly' },
+                { ticker: 'VGT', shares: 8, price: 612.80, costBasis: 4700, divPerShare: 0.95, frequency: 'Quarterly' }
+            ],
+            dividendsLog: [
+                { timestamp: '2025-01-15 09:30:00', date: '2025-01-15', ticker: 'MSTY', amount: 110.00, notes: 'Weekly payout' },
+                { timestamp: '2025-01-15 09:31:00', date: '2025-01-15', ticker: 'HOOY', amount: 35.00, notes: 'Weekly payout' },
+                { timestamp: '2025-01-08 10:15:00', date: '2025-01-08', ticker: 'PLTY', amount: 63.00, notes: 'Weekly payout' },
+                { timestamp: '2025-01-08 10:16:00', date: '2025-01-08', ticker: 'NVDY', amount: 30.40, notes: 'Weekly payout' },
+                { timestamp: '2025-01-01 11:00:00', date: '2025-01-01', ticker: 'QQQI', amount: 60.00, notes: 'Monthly payout' },
+                { timestamp: '2024-12-25 09:00:00', date: '2024-12-25', ticker: 'MSTY', amount: 108.00, notes: 'Weekly payout' },
+                { timestamp: '2024-12-18 09:30:00', date: '2024-12-18', ticker: 'HOOY', amount: 34.50, notes: 'Weekly payout' },
+                { timestamp: '2024-12-15 10:00:00', date: '2024-12-15', ticker: 'VOO', amount: 17.50, notes: 'Quarterly payout' },
+                { timestamp: '2024-12-10 09:00:00', date: '2024-12-10', ticker: 'PLTY', amount: 61.00, notes: 'Weekly payout' },
+                { timestamp: '2024-12-05 09:00:00', date: '2024-12-05', ticker: 'MSTY', amount: 105.00, notes: 'Weekly payout' },
+                { timestamp: '2024-11-28 09:00:00', date: '2024-11-28', ticker: 'MSTY', amount: 98.00, notes: 'Weekly payout' },
+                { timestamp: '2024-11-20 09:00:00', date: '2024-11-20', ticker: 'HOOY', amount: 32.00, notes: 'Weekly payout' },
+                { timestamp: '2024-11-15 09:00:00', date: '2024-11-15', ticker: 'QQQI', amount: 55.00, notes: 'Monthly payout' }
+            ],
+            interestTracking: [
+                { date: '2024-12-01', apr: 12.0, btcPrice: 95000, owed: 50000, unapplied: 0, projected: 50000, ltv: 35.09 },
+                { date: '2024-12-15', apr: 12.5, btcPrice: 98000, owed: 50125, unapplied: 100, projected: 50025, ltv: 34.10 },
+                { date: '2025-01-01', apr: 12.5, btcPrice: 96500, owed: 50250, unapplied: 200, projected: 50050, ltv: 34.72 },
+                { date: '2025-01-15', apr: 12.5, btcPrice: 97500, owed: 50375, unapplied: 0, projected: 50375, ltv: 34.43 }
+            ]
+        };
+
+        // Charts
+        let dividendChart = null;
+        let interestChart = null;
+        let weeklySparkline = null;
+        let monthlySparkline = null;
+
+        // Cached calculations
+        let cachedMetrics = {};
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            loadData();
+            renderAll();
+            initCharts();
+            updateDividendTickerOptions();
+            refreshPrices();
+        });
+
+        // Tab switching
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            document.querySelector(`[onclick="switchTab('${tabId}')"]`).classList.add('active');
+            document.getElementById(tabId).classList.add('active');
+        }
+
+        // Format helpers
+        function fmt(num, decimals = 0) {
+            return '$' + num.toLocaleString('en-US', {
+                minimumFractionDigits: decimals,
+                maximumFractionDigits: decimals
+            });
+        }
+
+        function fmtPct(num, decimals = 1) {
+            const sign = num > 0 ? '+' : '';
+            return sign + num.toFixed(decimals) + '%';
+        }
+
+        function fmtCompact(num) {
+            if (num >= 1000000) return '$' + (num / 1000000).toFixed(1) + 'M';
+            if (num >= 1000) return '$' + (num / 1000).toFixed(1) + 'K';
+            return '$' + num.toFixed(0);
+        }
+
+        // Automated price pulls
+        async function refreshPrices() {
+            const btn = document.getElementById('refresh-btn');
+            const status = document.getElementById('refresh-status');
+
+            btn.innerHTML = '<span class="spinner"></span> Refreshing...';
+            status.textContent = 'Updating...';
+            status.classList.add('loading');
+
+            try {
+                // Fetch BTC price from CoinGecko
+                const btcResponse = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd&include_24hr_change=true');
+                const btcData = await btcResponse.json();
+
+                if (btcData.bitcoin) {
+                    data.btcLoan.currentPrice = btcData.bitcoin.usd;
+                    document.getElementById('btc-current-price').value = btcData.bitcoin.usd;
+
+                    // Update header
+                    document.getElementById('header-btc-price').textContent = fmtCompact(btcData.bitcoin.usd);
+                    const change24h = btcData.bitcoin.usd_24h_change;
+                    const changeEl = document.getElementById('btc-change');
+                    changeEl.textContent = fmtPct(change24h);
+                    changeEl.className = change24h >= 0 ? 'positive' : 'negative';
+                }
+
+                // Note: Stock prices would require a paid API or backend proxy
+                // For now, we'll keep manual entry for stocks
+
+                status.textContent = 'Last updated: ' + new Date().toLocaleTimeString();
+                status.classList.remove('loading');
+
+                updateLoanCalculations();
+                renderAll();
+                saveData();
+
+            } catch (error) {
+                console.error('Price fetch error:', error);
+                status.textContent = 'Update failed - using cached prices';
+                status.classList.remove('loading');
+            }
+
+            btn.innerHTML = '<span>↻</span> Refresh Prices';
+        }
+
+        // Stock metrics calculation
+        function calcStockMetrics(stock) {
+            const marketValue = stock.shares * stock.price;
+            const unrealized = marketValue - stock.costBasis;
+            const periodDividends = stock.shares * stock.divPerShare;
+            const totalReturn = unrealized + periodDividends;
+            return { marketValue, unrealized, periodDividends, totalReturn };
+        }
+
+        // Render High Yield table
+        function renderHighYield() {
+            const tbody = document.getElementById('highYieldBody');
+            let totalValue = 0, totalDividends = 0, totalGL = 0;
+
+            tbody.innerHTML = data.highYield.map((stock, idx) => {
+                const m = calcStockMetrics(stock);
+                totalValue += m.marketValue;
+                totalDividends += m.periodDividends;
+                totalGL += m.unrealized;
+
+                return `<tr>
+                    <td class="ticker-cell">${stock.ticker}</td>
+                    <td><input type="number" class="editable" value="${stock.shares}" onchange="updateHighYield(${idx}, 'shares', this.value)"></td>
+                    <td><input type="number" class="editable" value="${stock.price}" step="0.01" onchange="updateHighYield(${idx}, 'price', this.value)"></td>
+                    <td>${fmt(m.marketValue)}</td>
+                    <td><input type="number" class="editable" value="${stock.costBasis}" onchange="updateHighYield(${idx}, 'costBasis', this.value)"></td>
+                    <td class="${m.unrealized >= 0 ? 'positive' : 'negative'}">${fmt(m.unrealized)}</td>
+                    <td><input type="number" class="editable" value="${stock.divPerShare}" step="0.01" onchange="updateHighYield(${idx}, 'divPerShare', this.value)"></td>
+                    <td>${stock.frequency}</td>
+                    <td class="positive">${fmt(m.periodDividends, 2)}</td>
+                    <td class="${m.totalReturn >= 0 ? 'positive' : 'negative'}">${fmt(m.totalReturn)}</td>
+                    <td><button class="danger small" onclick="deleteHighYield(${idx})">×</button></td>
+                </tr>`;
+            }).join('');
+
+            document.getElementById('hy-total-value').textContent = fmt(totalValue);
+            document.getElementById('hy-total-dividends').textContent = fmt(totalDividends, 2);
+            document.getElementById('hy-total-gl').textContent = fmt(totalGL);
+            document.getElementById('hy-total-gl').className = `summary-value ${totalGL >= 0 ? 'positive' : 'negative'}`;
+
+            return { totalValue, totalDividends, totalGL };
+        }
+
+        function updateHighYield(idx, field, value) {
+            data.highYield[idx][field] = parseFloat(value) || 0;
+            renderAll();
+            saveData();
+        }
+
+        function addHighYieldStock() {
+            const ticker = prompt('Enter ticker symbol:');
+            if (ticker) {
+                data.highYield.push({
+                    ticker: ticker.toUpperCase(),
+                    shares: 0, price: 0, costBasis: 0, divPerShare: 0, frequency: 'Weekly'
+                });
+                renderAll();
+                saveData();
+            }
+        }
+
+        function deleteHighYield(idx) {
+            if (confirm('Delete ' + data.highYield[idx].ticker + '?')) {
+                data.highYield.splice(idx, 1);
+                renderAll();
+                saveData();
+            }
+        }
+
+        // Render Stabilizers table
+        function renderStabilizers() {
+            const tbody = document.getElementById('stabilizersBody');
+            let totalValue = 0, totalDividends = 0, totalGL = 0;
+
+            tbody.innerHTML = data.stabilizers.map((stock, idx) => {
+                const m = calcStockMetrics(stock);
+                totalValue += m.marketValue;
+                totalDividends += m.periodDividends;
+                totalGL += m.unrealized;
+
+                return `<tr>
+                    <td class="ticker-cell">${stock.ticker}</td>
+                    <td><input type="number" class="editable" value="${stock.shares}" onchange="updateStabilizer(${idx}, 'shares', this.value)"></td>
+                    <td><input type="number" class="editable" value="${stock.price}" step="0.01" onchange="updateStabilizer(${idx}, 'price', this.value)"></td>
+                    <td>${fmt(m.marketValue)}</td>
+                    <td><input type="number" class="editable" value="${stock.costBasis}" onchange="updateStabilizer(${idx}, 'costBasis', this.value)"></td>
+                    <td class="${m.unrealized >= 0 ? 'positive' : 'negative'}">${fmt(m.unrealized)}</td>
+                    <td><input type="number" class="editable" value="${stock.divPerShare}" step="0.01" onchange="updateStabilizer(${idx}, 'divPerShare', this.value)"></td>
+                    <td>${stock.frequency}</td>
+                    <td class="positive">${fmt(m.periodDividends, 2)}</td>
+                    <td class="${m.totalReturn >= 0 ? 'positive' : 'negative'}">${fmt(m.totalReturn)}</td>
+                    <td><button class="danger small" onclick="deleteStabilizer(${idx})">×</button></td>
+                </tr>`;
+            }).join('');
+
+            document.getElementById('stab-total-value').textContent = fmt(totalValue);
+            document.getElementById('stab-total-dividends').textContent = fmt(totalDividends, 2);
+            document.getElementById('stab-total-gl').textContent = fmt(totalGL);
+            document.getElementById('stab-total-gl').className = `summary-value ${totalGL >= 0 ? 'positive' : 'negative'}`;
+
+            return { totalValue, totalDividends, totalGL };
+        }
+
+        function updateStabilizer(idx, field, value) {
+            data.stabilizers[idx][field] = parseFloat(value) || 0;
+            renderAll();
+            saveData();
+        }
+
+        function addStabilizerStock() {
+            const ticker = prompt('Enter ticker symbol:');
+            if (ticker) {
+                data.stabilizers.push({
+                    ticker: ticker.toUpperCase(),
+                    shares: 0, price: 0, costBasis: 0, divPerShare: 0, frequency: 'Monthly'
+                });
+                renderAll();
+                saveData();
+            }
+        }
+
+        function deleteStabilizer(idx) {
+            if (confirm('Delete ' + data.stabilizers[idx].ticker + '?')) {
+                data.stabilizers.splice(idx, 1);
+                renderAll();
+                saveData();
+            }
+        }
+
+        // Render Growth table
+        function renderGrowth() {
+            const tbody = document.getElementById('growthBody');
+            let totalValue = 0, totalDividends = 0, totalGL = 0;
+
+            tbody.innerHTML = data.growth.map((stock, idx) => {
+                const m = calcStockMetrics(stock);
+                totalValue += m.marketValue;
+                totalDividends += m.periodDividends;
+                totalGL += m.unrealized;
+
+                return `<tr>
+                    <td class="ticker-cell">${stock.ticker}</td>
+                    <td><input type="number" class="editable" value="${stock.shares}" onchange="updateGrowth(${idx}, 'shares', this.value)"></td>
+                    <td><input type="number" class="editable" value="${stock.price}" step="0.01" onchange="updateGrowth(${idx}, 'price', this.value)"></td>
+                    <td>${fmt(m.marketValue)}</td>
+                    <td><input type="number" class="editable" value="${stock.costBasis}" onchange="updateGrowth(${idx}, 'costBasis', this.value)"></td>
+                    <td class="${m.unrealized >= 0 ? 'positive' : 'negative'}">${fmt(m.unrealized)}</td>
+                    <td><input type="number" class="editable" value="${stock.divPerShare}" step="0.01" onchange="updateGrowth(${idx}, 'divPerShare', this.value)"></td>
+                    <td>${stock.frequency}</td>
+                    <td class="positive">${fmt(m.periodDividends, 2)}</td>
+                    <td class="${m.totalReturn >= 0 ? 'positive' : 'negative'}">${fmt(m.totalReturn)}</td>
+                    <td><button class="danger small" onclick="deleteGrowth(${idx})">×</button></td>
+                </tr>`;
+            }).join('');
+
+            document.getElementById('growth-total-value').textContent = fmt(totalValue);
+            document.getElementById('growth-total-dividends').textContent = fmt(totalDividends, 2);
+            document.getElementById('growth-total-gl').textContent = fmt(totalGL);
+            document.getElementById('growth-total-gl').className = `summary-value ${totalGL >= 0 ? 'positive' : 'negative'}`;
+
+            return { totalValue, totalDividends, totalGL };
+        }
+
+        function updateGrowth(idx, field, value) {
+            data.growth[idx][field] = parseFloat(value) || 0;
+            renderAll();
+            saveData();
+        }
+
+        function addGrowthStock() {
+            const ticker = prompt('Enter ticker symbol:');
+            if (ticker) {
+                data.growth.push({
+                    ticker: ticker.toUpperCase(),
+                    shares: 0, price: 0, costBasis: 0, divPerShare: 0, frequency: 'Quarterly'
+                });
+                renderAll();
+                saveData();
+            }
+        }
+
+        function deleteGrowth(idx) {
+            if (confirm('Delete ' + data.growth[idx].ticker + '?')) {
+                data.growth.splice(idx, 1);
+                renderAll();
+                saveData();
+            }
+        }
+
+        // Render Dividends Log
+        function renderDividendsLog() {
+            const tbody = document.getElementById('dividendsLogBody');
+            const now = new Date();
+            const thisMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+
+            let total = 0;
+            let thisMonthTotal = 0;
+
+            const sorted = [...data.dividendsLog].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+            tbody.innerHTML = sorted.map((entry, idx) => {
+                total += entry.amount;
+                const entryMonth = entry.date.substring(0, 7);
+                if (entryMonth === thisMonth) thisMonthTotal += entry.amount;
+
+                return `<tr>
+                    <td>${entry.timestamp}</td>
+                    <td>${entry.date}</td>
+                    <td class="ticker-cell">${entry.ticker}</td>
+                    <td class="positive">${fmt(entry.amount, 2)}</td>
+                    <td>${getCleanMonth(entry.date)}</td>
+                    <td>${entry.notes || ''}</td>
+                    <td><button class="danger small" onclick="deleteDividend('${entry.timestamp}')">×</button></td>
+                </tr>`;
+            }).join('');
+
+            document.getElementById('log-total-dividends').textContent = fmt(total, 2);
+            document.getElementById('log-this-month').textContent = fmt(thisMonthTotal, 2);
+            document.getElementById('log-entry-count').textContent = data.dividendsLog.length;
+
+            return total;
+        }
+
+        function getCleanMonth(dateStr) {
+            const date = new Date(dateStr);
+            return date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+        }
+
+        function logDividend() {
+            const date = document.getElementById('div-date').value;
+            const ticker = document.getElementById('div-ticker').value;
+            const amount = parseFloat(document.getElementById('div-amount').value);
+            const notes = document.getElementById('div-notes').value;
+
+            if (!date || !ticker || isNaN(amount)) {
+                alert('Please fill in date, ticker, and amount');
+                return;
+            }
+
+            const timestamp = new Date().toISOString().replace('T', ' ').substring(0, 19);
+            data.dividendsLog.push({ timestamp, date, ticker, amount, notes });
+
+            document.getElementById('div-date').value = '';
+            document.getElementById('div-ticker').value = '';
+            document.getElementById('div-amount').value = '';
+            document.getElementById('div-notes').value = '';
+
+            renderAll();
+            saveData();
+        }
+
+        function deleteDividend(timestamp) {
+            if (confirm('Delete this dividend entry?')) {
+                const idx = data.dividendsLog.findIndex(e => e.timestamp === timestamp);
+                if (idx > -1) {
+                    data.dividendsLog.splice(idx, 1);
+                    renderAll();
+                    saveData();
+                }
+            }
+        }
+
+        function updateDividendTickerOptions() {
+            const select = document.getElementById('div-ticker');
+            const allTickers = [
+                ...data.highYield.map(s => s.ticker),
+                ...data.stabilizers.map(s => s.ticker),
+                ...data.growth.map(s => s.ticker)
+            ];
+
+            select.innerHTML = '<option value="">Select...</option>' +
+                allTickers.map(t => `<option value="${t}">${t}</option>`).join('');
+        }
+
+        // BTC Loan calculations
+        function updateLoanCalculations() {
+            data.btcLoan.currentPrice = parseFloat(document.getElementById('btc-current-price').value) || 0;
+            data.btcLoan.startDate = document.getElementById('btc-start-date').value;
+            data.btcLoan.startPrice = parseFloat(document.getElementById('btc-start-price').value) || 0;
+            data.btcLoan.initialLoan = parseFloat(document.getElementById('btc-initial-loan').value) || 0;
+            data.btcLoan.loanOwed = parseFloat(document.getElementById('btc-loan-owed').value) || 0;
+            data.btcLoan.collateral = parseFloat(document.getElementById('btc-collateral').value) || 0;
+            data.btcLoan.interestRate = parseFloat(document.getElementById('btc-interest-rate').value) || 0;
+            data.btcLoan.unappliedUsdc = parseFloat(document.getElementById('btc-unapplied-usdc').value) || 0;
+
+            renderLoanMetrics();
+            renderDashboard();
+            saveData();
+        }
+
+        function renderLoanMetrics() {
+            const loan = data.btcLoan;
+
+            const collateralValue = loan.collateral * loan.currentPrice;
+            const ltv = collateralValue > 0 ? (loan.loanOwed / collateralValue) * 100 : 0;
+            const liquidationLtv = 83;
+            const liquidationPrice = loan.collateral > 0 ? loan.loanOwed / (loan.collateral * (liquidationLtv / 100)) : 0;
+            const monthlyInterest = (loan.loanOwed * (loan.interestRate / 100)) / 12;
+
+            document.getElementById('btc-collateral-value').textContent = fmt(collateralValue);
+            document.getElementById('btc-ltv').textContent = ltv.toFixed(1) + '%';
+            document.getElementById('btc-liquidation').textContent = fmt(liquidationPrice);
+            document.getElementById('btc-monthly-interest').textContent = fmt(monthlyInterest);
+
+            return { collateralValue, ltv, liquidationPrice, monthlyInterest };
+        }
+
+        // Interest tracking
+        function renderInterestTable() {
+            const tbody = document.getElementById('interestTableBody');
+            tbody.innerHTML = data.interestTracking.map((entry, idx) => `<tr>
+                <td>${entry.date}</td>
+                <td>${entry.apr}%</td>
+                <td>${fmt(entry.btcPrice)}</td>
+                <td>${fmt(entry.owed)}</td>
+                <td>${fmt(entry.unapplied)}</td>
+                <td>${fmt(entry.projected)}</td>
+                <td>${entry.ltv.toFixed(1)}%</td>
+                <td><button class="danger small" onclick="deleteInterestEntry(${idx})">×</button></td>
+            </tr>`).join('');
+        }
+
+        function addInterestEntry() {
+            const loan = data.btcLoan;
+            const collateralValue = loan.collateral * loan.currentPrice;
+            const ltv = collateralValue > 0 ? (loan.loanOwed / collateralValue) * 100 : 0;
+
+            data.interestTracking.push({
+                date: new Date().toISOString().split('T')[0],
+                apr: loan.interestRate,
+                btcPrice: loan.currentPrice,
+                owed: loan.loanOwed,
+                unapplied: loan.unappliedUsdc,
+                projected: loan.loanOwed - loan.unappliedUsdc,
+                ltv: ltv
+            });
+
+            renderInterestTable();
+            updateInterestChart();
+            saveData();
+        }
+
+        function deleteInterestEntry(idx) {
+            if (confirm('Delete this entry?')) {
+                data.interestTracking.splice(idx, 1);
+                renderInterestTable();
+                updateInterestChart();
+                saveData();
+            }
+        }
+
+        // Get monthly dividends
+        function getMonthlyDividends() {
+            const byMonth = {};
+            data.dividendsLog.forEach(entry => {
+                const month = entry.date.substring(0, 7);
+                byMonth[month] = (byMonth[month] || 0) + entry.amount;
+            });
+            return byMonth;
+        }
+
+        // Get weekly dividends (last 7 days)
+        function getWeeklyDividends() {
+            const oneWeekAgo = new Date();
+            oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
+
+            return data.dividendsLog
+                .filter(entry => new Date(entry.date) >= oneWeekAgo)
+                .reduce((sum, entry) => sum + entry.amount, 0);
+        }
+
+        // Get dividends by day for sparkline
+        function getDailyDividends(days = 30) {
+            const result = [];
+            const now = new Date();
+
+            for (let i = days - 1; i >= 0; i--) {
+                const date = new Date(now);
+                date.setDate(date.getDate() - i);
+                const dateStr = date.toISOString().split('T')[0];
+
+                const dayTotal = data.dividendsLog
+                    .filter(e => e.date === dateStr)
+                    .reduce((sum, e) => sum + e.amount, 0);
+
+                result.push(dayTotal);
+            }
+
+            return result;
+        }
+
+        // Linear regression for forecast
+        function linearRegression(data) {
+            const n = data.length;
+            if (n < 2) return { slope: 0, intercept: data[0] || 0 };
+
+            let sumX = 0, sumY = 0, sumXY = 0, sumX2 = 0;
+            for (let i = 0; i < n; i++) {
+                sumX += i;
+                sumY += data[i];
+                sumXY += i * data[i];
+                sumX2 += i * i;
+            }
+
+            const slope = (n * sumXY - sumX * sumY) / (n * sumX2 - sumX * sumX);
+            const intercept = (sumY - slope * sumX) / n;
+
+            return { slope, intercept };
+        }
+
+        // Render Dashboard
+        function renderDashboard() {
+            const hy = renderHighYield();
+            const stab = renderStabilizers();
+            const gr = renderGrowth();
+            const totalDividends = renderDividendsLog();
+            const loanMetrics = renderLoanMetrics();
+            renderInterestTable();
+
+            // Calculate totals
+            const totalMarketValue = hy.totalValue + stab.totalValue + gr.totalValue;
+            const totalCostBasis = data.highYield.reduce((s, st) => s + st.costBasis, 0) +
+                                   data.stabilizers.reduce((s, st) => s + st.costBasis, 0) +
+                                   data.growth.reduce((s, st) => s + st.costBasis, 0);
+            const totalUnrealized = hy.totalGL + stab.totalGL + gr.totalGL;
+
+            // Portfolio Snapshot
+            document.getElementById('snap-market-value').textContent = fmtCompact(totalMarketValue);
+            document.getElementById('snap-cost-basis').textContent = fmtCompact(totalCostBasis);
+
+            document.getElementById('snap-unrealized').textContent = fmtCompact(Math.abs(totalUnrealized));
+            document.getElementById('snap-unrealized').className = `metric-big ${totalUnrealized >= 0 ? 'positive' : 'negative'}`;
+            const unrealizedPct = totalCostBasis > 0 ? (totalUnrealized / totalCostBasis) * 100 : 0;
+            document.getElementById('snap-unrealized-pct').textContent = fmtPct(unrealizedPct);
+
+            document.getElementById('snap-dividends').textContent = fmtCompact(totalDividends);
+
+            // Monthly calculations
+            const monthlyByMonth = getMonthlyDividends();
+            const months = Object.keys(monthlyByMonth).sort();
+            const recentMonthly = months.length > 0 ? monthlyByMonth[months[months.length - 1]] : 0;
+            const prevMonthly = months.length > 1 ? monthlyByMonth[months[months.length - 2]] : 0;
+
+            // Performance section
+            document.getElementById('perf-locked-price').textContent = fmtCompact(data.btcLoan.startPrice);
+            document.getElementById('perf-current-btc').textContent = fmtCompact(data.btcLoan.currentPrice);
+
+            const btcChange = data.btcLoan.startPrice > 0 ?
+                ((data.btcLoan.currentPrice - data.btcLoan.startPrice) / data.btcLoan.startPrice) * 100 : 0;
+            const btcBadge = document.getElementById('perf-btc-badge');
+            btcBadge.textContent = fmtPct(btcChange);
+            btcBadge.className = `card-badge ${btcChange >= 0 ? 'badge-green' : 'badge-red'}`;
+
+            const wheelTotalReturn = totalUnrealized + totalDividends;
+            document.getElementById('perf-wheel-return').textContent = fmtCompact(Math.abs(wheelTotalReturn));
+            document.getElementById('perf-wheel-return').className = `metric-value ${wheelTotalReturn >= 0 ? 'positive' : 'negative'}`;
+
+            const returnOnLoan = data.btcLoan.initialLoan > 0 ? (wheelTotalReturn / data.btcLoan.initialLoan) * 100 : 0;
+            document.getElementById('perf-return-pct').textContent = fmtPct(returnOnLoan);
+            document.getElementById('perf-return-pct').className = `metric-value ${returnOnLoan >= 0 ? 'positive' : 'negative'}`;
+            document.getElementById('return-progress').style.width = Math.min(100, Math.max(0, returnOnLoan + 50)) + '%';
+
+            // Safety Score
+            const collateralValue = data.btcLoan.collateral * data.btcLoan.currentPrice;
+            const ltv = collateralValue > 0 ? (data.btcLoan.loanOwed / collateralValue) * 100 : 0;
+            const liquidationLtv = 83;
+            const liquidationPrice = data.btcLoan.collateral > 0 ?
+                data.btcLoan.loanOwed / (data.btcLoan.collateral * (liquidationLtv / 100)) : 0;
+
+            const dropToLiq = data.btcLoan.currentPrice > 0 ?
+                ((data.btcLoan.currentPrice - liquidationPrice) / data.btcLoan.currentPrice) * 100 : 0;
+
+            const safetyScore = Math.min(100, Math.max(0, dropToLiq * 2));
+            const safetyBadge = document.getElementById('safety-badge');
+
+            if (safetyScore >= 70) {
+                safetyBadge.textContent = 'Safe';
+                safetyBadge.className = 'card-badge badge-green';
+            } else if (safetyScore >= 40) {
+                safetyBadge.textContent = 'Caution';
+                safetyBadge.className = 'card-badge badge-yellow';
+            } else {
+                safetyBadge.textContent = 'Risk';
+                safetyBadge.className = 'card-badge badge-red';
+            }
+
+            document.getElementById('safety-score-value').textContent = safetyScore.toFixed(0);
+            document.getElementById('safety-score-value').className = `gauge-value ${safetyScore >= 70 ? 'positive' : safetyScore >= 40 ? 'warning' : 'negative'}`;
+            document.getElementById('safety-marker').style.left = (100 - safetyScore) + '%';
+
+            document.getElementById('drop-to-liq').textContent = dropToLiq.toFixed(1) + '%';
+            document.getElementById('drop-to-liq').className = `metric-value ${dropToLiq >= 30 ? 'positive' : dropToLiq >= 15 ? 'warning' : 'negative'}`;
+
+            const monthlyInterest = (data.btcLoan.loanOwed * (data.btcLoan.interestRate / 100)) / 12;
+            const weeklyInterest = monthlyInterest / 4;
+            const netPositiveWeekly = hy.totalDividends - weeklyInterest;
+
+            document.getElementById('net-positive-weekly').textContent = fmt(netPositiveWeekly, 2);
+            document.getElementById('net-positive-weekly').className = `metric-value ${netPositiveWeekly >= 0 ? 'positive' : 'negative'}`;
+
+            const interestAsPctOfDiv = recentMonthly > 0 ? (monthlyInterest / recentMonthly) * 100 : 0;
+            document.getElementById('interest-div-pct').textContent = interestAsPctOfDiv.toFixed(0) + '%';
+
+            const interestProgress = document.getElementById('interest-progress');
+            interestProgress.style.width = Math.min(100, interestAsPctOfDiv) + '%';
+            interestProgress.className = `progress-fill ${interestAsPctOfDiv <= 50 ? 'green' : interestAsPctOfDiv <= 75 ? 'yellow' : 'red'}`;
+
+            // Income section
+            const weeklyDivs = getWeeklyDividends();
+            document.getElementById('income-weekly').textContent = fmt(weeklyDivs, 2);
+
+            document.getElementById('income-monthly').textContent = fmt(recentMonthly, 2);
+
+            const monthlyTrend = document.getElementById('monthly-trend');
+            if (prevMonthly > 0) {
+                const momChange = ((recentMonthly - prevMonthly) / prevMonthly) * 100;
+                monthlyTrend.textContent = fmtPct(momChange);
+                monthlyTrend.className = momChange >= 0 ? 'trend-up' : 'trend-down';
+            }
+
+            const projectedRate = hy.totalDividends * 52 + stab.totalDividends * 12 + gr.totalDividends * 4;
+            const dailyRate = projectedRate / 365;
+
+            document.getElementById('income-annual').textContent = fmtCompact(projectedRate);
+            document.getElementById('income-daily').textContent = fmt(dailyRate, 2);
+
+            const runRateYield = totalCostBasis > 0 ? (projectedRate / totalCostBasis) * 100 : 0;
+            document.getElementById('run-rate-yield').textContent = runRateYield.toFixed(1) + '%';
+            document.getElementById('yield-progress').style.width = Math.min(100, runRateYield * 2) + '%';
+
+            // Category breakdown
+            const totalProjectedDiv = hy.totalDividends * 52 + stab.totalDividends * 12 + gr.totalDividends * 4;
+            const hyPct = totalProjectedDiv > 0 ? (hy.totalDividends * 52 / totalProjectedDiv) * 100 : 0;
+            const stabPct = totalProjectedDiv > 0 ? (stab.totalDividends * 12 / totalProjectedDiv) * 100 : 0;
+            const grPct = totalProjectedDiv > 0 ? (gr.totalDividends * 4 / totalProjectedDiv) * 100 : 0;
+
+            document.getElementById('cat-hy').style.width = hyPct + '%';
+            document.getElementById('cat-stab').style.width = stabPct + '%';
+            document.getElementById('cat-growth').style.width = grPct + '%';
+            document.getElementById('cat-hy-pct').textContent = hyPct.toFixed(0) + '%';
+            document.getElementById('cat-stab-pct').textContent = stabPct.toFixed(0) + '%';
+            document.getElementById('cat-growth-pct').textContent = grPct.toFixed(0) + '%';
+
+            // Section breakdown
+            document.getElementById('sect-hy-value').textContent = fmtCompact(hy.totalValue);
+            document.getElementById('sect-stab-value').textContent = fmtCompact(stab.totalValue);
+            document.getElementById('sect-growth-value').textContent = fmtCompact(gr.totalValue);
+
+            // Benchmarks
+            document.getElementById('bench-btc-change').textContent = fmtPct(btcChange);
+            document.getElementById('bench-btc-change').className = `benchmark-value ${btcChange >= 0 ? 'positive' : 'negative'}`;
+
+            document.getElementById('bench-run-rate').textContent = runRateYield.toFixed(1) + '%';
+
+            const payoffProgress = data.btcLoan.initialLoan > 0 ? (totalDividends / data.btcLoan.initialLoan) * 100 : 0;
+            document.getElementById('bench-payoff').textContent = payoffProgress.toFixed(1) + '%';
+
+            const daysToPayoff = dailyRate > 0 ? Math.ceil((data.btcLoan.loanOwed - totalDividends) / dailyRate) : Infinity;
+            document.getElementById('bench-days-payoff').textContent = daysToPayoff < 10000 ? daysToPayoff + ' days' : 'N/A';
+
+            const momGrowth = prevMonthly > 0 ? ((recentMonthly - prevMonthly) / prevMonthly) * 100 : 0;
+            document.getElementById('bench-mom-growth').textContent = fmtPct(momGrowth);
+            document.getElementById('bench-mom-growth').className = `benchmark-value ${momGrowth >= 0 ? 'positive' : 'negative'}`;
+
+            const last3Months = months.slice(-3);
+            const avg3Mo = last3Months.length > 0 ?
+                last3Months.reduce((sum, m) => sum + monthlyByMonth[m], 0) / last3Months.length : 0;
+            document.getElementById('bench-3mo-avg').textContent = fmt(avg3Mo, 2);
+
+            // Insights
+            renderInsights(wheelTotalReturn, btcChange, momGrowth, monthlyInterest, dailyRate, data.btcLoan.loanOwed);
+
+            updateDividendTickerOptions();
+
+            // Store metrics for charts
+            cachedMetrics = { monthlyByMonth, months, totalDividends, projectedRate };
+        }
+
+        // Render insight boxes
+        function renderInsights(wheelReturn, btcChange, momGrowth, monthlyInterest, dailyRate, loanOwed) {
+            const insights = [];
+
+            // Dividend growth insight
+            if (momGrowth > 20) {
+                insights.push({
+                    type: 'success',
+                    icon: '📈',
+                    text: `Your monthly dividends grew ${momGrowth.toFixed(0)}% month over month`
+                });
+            } else if (momGrowth < -10) {
+                insights.push({
+                    type: 'warning',
+                    icon: '📉',
+                    text: `Your monthly dividends decreased ${Math.abs(momGrowth).toFixed(0)}% from last month`
+                });
+            }
+
+            // Wheel vs BTC insight
+            if (wheelReturn > 0 && btcChange > 0 && (wheelReturn / data.btcLoan.initialLoan * 100) > btcChange) {
+                const outperformance = (wheelReturn / data.btcLoan.initialLoan * 100) - btcChange;
+                insights.push({
+                    type: 'success',
+                    icon: '🎯',
+                    text: `Your wheel is outperforming BTC by ${outperformance.toFixed(1)}% since loan lock`
+                });
+            }
+
+            // Interest coverage
+            const daysToInterest = monthlyInterest > 0 && dailyRate > 0 ? Math.ceil(monthlyInterest / dailyRate) : 0;
+            if (daysToInterest > 0 && daysToInterest <= 30) {
+                insights.push({
+                    type: 'success',
+                    icon: '✓',
+                    text: `You cover monthly interest in ${daysToInterest} days of dividends`
+                });
+            }
+
+            // Loan payoff progress
+            const totalDivs = data.dividendsLog.reduce((sum, e) => sum + e.amount, 0);
+            const payoffPct = loanOwed > 0 ? (totalDivs / loanOwed) * 100 : 0;
+            if (payoffPct >= 10) {
+                insights.push({
+                    type: 'info',
+                    icon: '💰',
+                    text: `You've earned ${payoffPct.toFixed(1)}% of your loan amount in dividends`
+                });
+            }
+
+            // Default insight if none
+            if (insights.length === 0) {
+                insights.push({
+                    type: 'info',
+                    icon: '💡',
+                    text: 'Keep logging dividends to unlock more insights'
+                });
+            }
+
+            const container = document.getElementById('insights-container');
+            container.innerHTML = insights.map(i => `
+                <div class="insight-box ${i.type}">
+                    <span class="insight-icon">${i.icon}</span>
+                    ${i.text}
+                </div>
+            `).join('');
+        }
+
+        // Charts
+        function initCharts() {
+            // Dividend Growth Chart with forecast
+            const divCtx = document.getElementById('dividendChart').getContext('2d');
+            dividendChart = new Chart(divCtx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [
+                        {
+                            label: 'Monthly Dividends',
+                            data: [],
+                            borderColor: '#3fb950',
+                            backgroundColor: 'rgba(63, 185, 80, 0.1)',
+                            fill: true,
+                            tension: 0.3,
+                            pointRadius: 4
+                        },
+                        {
+                            label: '3-Month Avg',
+                            data: [],
+                            borderColor: '#58a6ff',
+                            borderDash: [5, 5],
+                            fill: false,
+                            tension: 0.3,
+                            pointRadius: 0
+                        },
+                        {
+                            label: 'Forecast',
+                            data: [],
+                            borderColor: '#8b949e',
+                            borderDash: [2, 2],
+                            fill: false,
+                            tension: 0,
+                            pointRadius: 0
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top',
+                            labels: { color: '#8b949e', boxWidth: 12 }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { color: '#21262d' },
+                            ticks: { color: '#8b949e' }
+                        },
+                        y: {
+                            grid: { color: '#21262d' },
+                            ticks: {
+                                color: '#8b949e',
+                                callback: value => '$' + value
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Interest Rate Chart
+            const intCtx = document.getElementById('interestChart').getContext('2d');
+            interestChart = new Chart(intCtx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'APR %',
+                        data: [],
+                        borderColor: '#f78166',
+                        backgroundColor: 'rgba(247, 129, 102, 0.1)',
+                        fill: true,
+                        tension: 0.3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        x: {
+                            grid: { color: '#21262d' },
+                            ticks: { color: '#8b949e' }
+                        },
+                        y: {
+                            grid: { color: '#21262d' },
+                            ticks: {
+                                color: '#8b949e',
+                                callback: value => value + '%'
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Weekly Sparkline
+            const weeklyCtx = document.getElementById('weeklySparkline').getContext('2d');
+            weeklySparkline = new Chart(weeklyCtx, {
+                type: 'bar',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        data: [],
+                        backgroundColor: 'rgba(63, 185, 80, 0.6)',
+                        borderRadius: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { display: false },
+                        y: { display: false }
+                    }
+                }
+            });
+
+            // Monthly Sparkline
+            const monthlyCtx = document.getElementById('monthlySparkline').getContext('2d');
+            monthlySparkline = new Chart(monthlyCtx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        data: [],
+                        borderColor: '#58a6ff',
+                        backgroundColor: 'rgba(88, 166, 255, 0.2)',
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { display: false },
+                        y: { display: false }
+                    }
+                }
+            });
+
+            updateDividendChart();
+            updateInterestChart();
+            updateSparklines();
+        }
+
+        function updateDividendChart() {
+            const monthlyByMonth = getMonthlyDividends();
+            const months = Object.keys(monthlyByMonth).sort();
+            const values = months.map(m => monthlyByMonth[m]);
+
+            // Calculate 3-month moving average
+            const movingAvg = values.map((_, idx) => {
+                if (idx < 2) return null;
+                return (values[idx] + values[idx - 1] + values[idx - 2]) / 3;
+            });
+
+            // Linear regression forecast
+            const regression = linearRegression(values);
+            const forecastValues = values.map((_, idx) => regression.intercept + regression.slope * idx);
+
+            // Add 2 forecast months
+            const forecastMonths = [...months];
+            for (let i = 1; i <= 2; i++) {
+                const lastMonth = new Date(months[months.length - 1] + '-01');
+                lastMonth.setMonth(lastMonth.getMonth() + i);
+                forecastMonths.push(lastMonth.toISOString().substring(0, 7));
+                forecastValues.push(regression.intercept + regression.slope * (values.length - 1 + i));
+            }
+
+            dividendChart.data.labels = forecastMonths.map(m => {
+                const date = new Date(m + '-01');
+                return date.toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
+            });
+
+            dividendChart.data.datasets[0].data = [...values, null, null];
+            dividendChart.data.datasets[1].data = [...movingAvg, null, null];
+            dividendChart.data.datasets[2].data = forecastValues;
+
+            dividendChart.update();
+        }
+
+        function updateInterestChart() {
+            const entries = data.interestTracking.sort((a, b) => new Date(a.date) - new Date(b.date));
+
+            interestChart.data.labels = entries.map(e => {
+                const date = new Date(e.date);
+                return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            });
+            interestChart.data.datasets[0].data = entries.map(e => e.apr);
+            interestChart.update();
+        }
+
+        function updateSparklines() {
+            // Weekly sparkline (last 14 days)
+            const dailyData = getDailyDividends(14);
+            weeklySparkline.data.labels = dailyData.map((_, i) => i);
+            weeklySparkline.data.datasets[0].data = dailyData;
+            weeklySparkline.update();
+
+            // Monthly sparkline
+            const monthlyByMonth = getMonthlyDividends();
+            const months = Object.keys(monthlyByMonth).sort().slice(-6);
+            monthlySparkline.data.labels = months;
+            monthlySparkline.data.datasets[0].data = months.map(m => monthlyByMonth[m]);
+            monthlySparkline.update();
+        }
+
+        // Render all
+        function renderAll() {
+            renderHighYield();
+            renderStabilizers();
+            renderGrowth();
+            renderDividendsLog();
+            renderLoanMetrics();
+            renderInterestTable();
+            renderDashboard();
+
+            if (dividendChart) {
+                updateDividendChart();
+                updateSparklines();
+            }
+            if (interestChart) updateInterestChart();
+        }
+
+        // Data persistence
+        function saveData() {
+            localStorage.setItem('btcWheelTrackerV2', JSON.stringify(data));
+        }
+
+        function loadData() {
+            const saved = localStorage.getItem('btcWheelTrackerV2');
+            if (saved) {
+                data = JSON.parse(saved);
+
+                document.getElementById('btc-current-price').value = data.btcLoan.currentPrice;
+                document.getElementById('btc-start-date').value = data.btcLoan.startDate;
+                document.getElementById('btc-start-price').value = data.btcLoan.startPrice;
+                document.getElementById('btc-initial-loan').value = data.btcLoan.initialLoan;
+                document.getElementById('btc-loan-owed').value = data.btcLoan.loanOwed;
+                document.getElementById('btc-collateral').value = data.btcLoan.collateral;
+                document.getElementById('btc-interest-rate').value = data.btcLoan.interestRate;
+                document.getElementById('btc-unapplied-usdc').value = data.btcLoan.unappliedUsdc;
+            }
+        }
+
+        function exportData() {
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'btc-wheel-tracker-' + new Date().toISOString().split('T')[0] + '.json';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function importData(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    data = JSON.parse(e.target.result);
+                    saveData();
+                    location.reload();
+                } catch (err) {
+                    alert('Invalid file format');
+                }
+            };
+            reader.readAsText(file);
+        }
+    </script>
+</body>
+</html>

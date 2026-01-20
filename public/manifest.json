@@ -1,0 +1,33 @@
+{
+  "name": "BTCLoanTracker - Bitcoin Loan & Dividend Tracker",
+  "short_name": "BTCLoanTracker",
+  "description": "Track Bitcoin-backed loans and high-yield dividend investments",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0d1117",
+  "theme_color": "#f7931a",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/icons/icon-192.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["finance", "productivity"],
+  "shortcuts": [
+    {
+      "name": "Log Dividend",
+      "short_name": "Log",
+      "description": "Quickly log a new dividend payment",
+      "url": "/?tab=dividends-log"
+    },
+    {
+      "name": "Dashboard",
+      "short_name": "Dashboard",
+      "description": "View your dashboard",
+      "url": "/"
+    }
+  ]
+}

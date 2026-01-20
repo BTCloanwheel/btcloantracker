@@ -1,0 +1,1353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#0d1117">
+    <title>BTCLoanTracker - Dividend Wheel Tracker</title>
+    <link rel="manifest" href="/manifest.json">
+    <link rel="apple-touch-icon" href="/icons/icon-192.png">
+
+    <!-- External Libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://js.stripe.com/v3/"></script>
+
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --bg-primary: #0d1117;
+            --bg-secondary: #161b22;
+            --bg-tertiary: #1c2128;
+            --border: #21262d;
+            --border-light: #30363d;
+            --text-primary: #f0f6fc;
+            --text-secondary: #c9d1d9;
+            --text-muted: #8b949e;
+            --green: #3fb950;
+            --green-dim: rgba(63, 185, 80, 0.15);
+            --red: #f85149;
+            --red-dim: rgba(248, 81, 73, 0.15);
+            --yellow: #d29922;
+            --yellow-dim: rgba(210, 153, 34, 0.15);
+            --blue: #58a6ff;
+            --blue-dim: rgba(88, 166, 255, 0.15);
+            --orange: #f78166;
+            --purple: #a371f7;
+            --purple-dim: rgba(163, 113, 247, 0.15);
+            --brand-gradient: linear-gradient(135deg, #3fb950 0%, #58a6ff 100%);
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-secondary);
+            line-height: 1.5;
+            min-height: 100vh;
+        }
+
+        .container { max-width: 1600px; margin: 0 auto; padding: 24px; }
+
+        /* Header */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 0 24px;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+
+        .header-left { display: flex; align-items: center; gap: 16px; }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 1.375rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .logo-icon {
+            width: 32px;
+            height: 32px;
+            background: var(--brand-gradient);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+        }
+
+        .price-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--bg-secondary);
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 0.8125rem;
+        }
+
+        .price-badge .label { color: var(--text-muted); }
+        .price-badge .value { font-weight: 600; color: var(--text-primary); }
+
+        .header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+        .user-menu {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .user-tier {
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .tier-free { background: var(--border); color: var(--text-muted); }
+        .tier-standard { background: var(--blue-dim); color: var(--blue); }
+        .tier-pro { background: var(--purple-dim); color: var(--purple); }
+
+        /* Tabs */
+        .tabs {
+            display: flex;
+            gap: 4px;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 32px;
+            overflow-x: auto;
+        }
+
+        .tab {
+            padding: 12px 16px;
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            font-size: 0.875rem;
+            white-space: nowrap;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s;
+        }
+
+        .tab:hover { color: var(--text-secondary); }
+        .tab.active { color: var(--text-primary); border-bottom-color: var(--green); }
+
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        /* Buttons */
+        button {
+            background: #238636;
+            color: #fff;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.8125rem;
+            font-weight: 500;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        button:hover { background: #2ea043; }
+        button.secondary { background: var(--bg-tertiary); color: var(--text-secondary); }
+        button.secondary:hover { background: var(--border-light); }
+        button.small { padding: 4px 10px; font-size: 0.75rem; }
+        button.danger { background: transparent; color: var(--red); padding: 4px 8px; }
+        button.danger:hover { background: var(--red-dim); }
+        button.brand { background: var(--brand-gradient); }
+        button.brand:hover { opacity: 0.9; }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        /* Cards */
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 20px;
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .card-title {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        .card-badge {
+            font-size: 0.6875rem;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-weight: 500;
+        }
+
+        .badge-green { background: var(--green-dim); color: var(--green); }
+        .badge-red { background: var(--red-dim); color: var(--red); }
+        .badge-yellow { background: var(--yellow-dim); color: var(--yellow); }
+        .badge-blue { background: var(--blue-dim); color: var(--blue); }
+        .badge-purple { background: var(--purple-dim); color: var(--purple); }
+
+        /* Grids */
+        .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+        .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+        .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+        .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+
+        @media (max-width: 1024px) { .two-col, .grid-4 { grid-template-columns: 1fr 1fr; } }
+        @media (max-width: 768px) { .two-col, .grid-4, .grid-3 { grid-template-columns: 1fr; } }
+
+        /* Metrics */
+        .metric { margin-bottom: 16px; }
+        .metric:last-child { margin-bottom: 0; }
+        .metric-row { display: flex; justify-content: space-between; align-items: center; }
+        .metric-label { font-size: 0.8125rem; color: var(--text-muted); }
+        .metric-value { font-size: 0.9375rem; font-weight: 600; color: var(--text-primary); display: flex; align-items: center; gap: 6px; }
+        .metric-big { font-size: 1.75rem; font-weight: 700; color: var(--text-primary); margin-bottom: 4px; }
+        .metric-sub { font-size: 0.75rem; color: var(--text-muted); }
+
+        .positive { color: var(--green) !important; }
+        .negative { color: var(--red) !important; }
+        .warning { color: var(--yellow) !important; }
+
+        /* Section */
+        .section { margin-bottom: 40px; }
+        .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .section-title { font-size: 0.6875rem; text-transform: uppercase; letter-spacing: 1px; color: var(--text-muted); font-weight: 600; }
+
+        /* Progress bars */
+        .progress-container { margin-top: 8px; }
+        .progress-bar { height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+        .progress-fill { height: 100%; border-radius: 3px; transition: width 0.3s ease; }
+        .progress-fill.green { background: var(--green); }
+        .progress-fill.yellow { background: var(--yellow); }
+        .progress-fill.red { background: var(--red); }
+        .progress-fill.blue { background: var(--blue); }
+        .progress-labels { display: flex; justify-content: space-between; margin-top: 4px; font-size: 0.6875rem; color: var(--text-muted); }
+
+        /* Tables */
+        .table-container { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid var(--border); }
+        th { background: var(--bg-tertiary); color: var(--text-muted); font-weight: 600; text-transform: uppercase; font-size: 0.6875rem; letter-spacing: 0.5px; position: sticky; top: 0; }
+        tr:hover { background: var(--bg-tertiary); }
+        .ticker-cell { font-weight: 600; color: var(--blue); }
+        .scroll-table { max-height: 400px; overflow-y: auto; }
+
+        /* Forms */
+        input[type="number"], input[type="text"], input[type="email"], input[type="password"], input[type="date"], input[type="url"], select, textarea {
+            background: var(--bg-primary);
+            border: 1px solid var(--border-light);
+            border-radius: 6px;
+            padding: 10px 12px;
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+            width: 100%;
+            transition: border-color 0.2s;
+        }
+
+        input:focus, select:focus, textarea:focus { outline: none; border-color: var(--blue); }
+
+        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 16px; }
+        .form-group { display: flex; flex-direction: column; gap: 6px; }
+        .form-group label { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+
+        .editable {
+            background: var(--bg-primary);
+            border: 1px solid transparent;
+            padding: 4px 8px;
+            border-radius: 4px;
+            cursor: pointer;
+            width: 80px;
+        }
+        .editable:hover { border-color: var(--border-light); }
+        .editable:focus { border-color: var(--blue); outline: none; }
+
+        /* Charts */
+        .chart-container { position: relative; height: 250px; }
+        .chart-container.tall { height: 350px; }
+        .sparkline-container { height: 40px; margin-top: 8px; }
+
+        /* Insight boxes */
+        .insight-box {
+            background: var(--bg-tertiary);
+            border-left: 3px solid var(--blue);
+            padding: 12px 16px;
+            margin-bottom: 12px;
+            border-radius: 0 6px 6px 0;
+            font-size: 0.8125rem;
+        }
+        .insight-box.success { border-left-color: var(--green); }
+        .insight-box.warning { border-left-color: var(--yellow); }
+        .insight-box.danger { border-left-color: var(--red); }
+
+        /* Safety gauge */
+        .safety-gauge { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+        .gauge-visual { flex: 1; height: 8px; background: linear-gradient(to right, var(--green), var(--yellow), var(--red)); border-radius: 4px; position: relative; }
+        .gauge-marker { position: absolute; top: -4px; width: 16px; height: 16px; background: var(--text-primary); border-radius: 50%; border: 2px solid var(--bg-secondary); transform: translateX(-50%); }
+        .gauge-value { font-size: 1.25rem; font-weight: 700; min-width: 60px; text-align: right; }
+
+        /* Category bar */
+        .category-bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; margin: 12px 0; }
+        .category-segment { transition: width 0.3s ease; }
+        .category-legend { display: flex; gap: 16px; flex-wrap: wrap; }
+        .legend-item { display: flex; align-items: center; gap: 6px; font-size: 0.75rem; }
+        .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+        /* Tooltip */
+        .tooltip-trigger { position: relative; cursor: help; border-bottom: 1px dotted var(--text-muted); }
+        .tooltip-trigger:hover .tooltip-content { opacity: 1; visibility: visible; }
+        .tooltip-content { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); background: var(--bg-tertiary); border: 1px solid var(--border-light); padding: 8px 12px; border-radius: 6px; font-size: 0.75rem; white-space: nowrap; opacity: 0; visibility: hidden; transition: all 0.2s; z-index: 100; color: var(--text-secondary); margin-bottom: 8px; }
+
+        /* Benchmark */
+        .benchmark { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); }
+        .benchmark:last-child { border-bottom: none; }
+        .benchmark-label { font-size: 0.8125rem; color: var(--text-muted); }
+        .benchmark-value { font-weight: 600; font-size: 0.875rem; }
+
+        /* Divider */
+        .divider { height: 1px; background: var(--border); margin: 16px 0; }
+
+        /* Summary row */
+        .summary-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+        .summary-card { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 8px; padding: 16px; text-align: center; }
+        .summary-label { font-size: 0.6875rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+        .summary-value { font-size: 1.25rem; font-weight: 700; color: var(--text-primary); }
+
+        /* Modal */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.75);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s;
+        }
+
+        .modal-overlay.active { opacity: 1; visibility: visible; }
+
+        .modal {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 32px;
+            max-width: 900px;
+            width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+        }
+
+        .modal-title { font-size: 1.25rem; font-weight: 600; color: var(--text-primary); }
+        .modal-close { background: transparent; color: var(--text-muted); font-size: 1.5rem; padding: 0; }
+        .modal-close:hover { color: var(--text-primary); background: transparent; }
+
+        /* Pricing cards */
+        .pricing-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+        @media (max-width: 768px) { .pricing-grid { grid-template-columns: 1fr; } }
+
+        .pricing-card {
+            background: var(--bg-tertiary);
+            border: 2px solid var(--border);
+            border-radius: 12px;
+            padding: 24px;
+            position: relative;
+            transition: all 0.3s;
+        }
+
+        .pricing-card:hover { border-color: var(--border-light); }
+        .pricing-card.popular { border-color: var(--green); }
+        .pricing-card.popular::before {
+            content: 'Most Popular';
+            position: absolute;
+            top: -12px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--green);
+            color: #fff;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 0.6875rem;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .pricing-tier { font-size: 0.875rem; color: var(--text-muted); margin-bottom: 8px; }
+        .pricing-price { font-size: 2.5rem; font-weight: 700; color: var(--text-primary); }
+        .pricing-price span { font-size: 1rem; color: var(--text-muted); }
+        .pricing-desc { color: var(--text-muted); font-size: 0.875rem; margin: 12px 0 20px; }
+
+        .pricing-features { list-style: none; margin-bottom: 24px; }
+        .pricing-features li { padding: 8px 0; font-size: 0.875rem; display: flex; align-items: center; gap: 8px; }
+        .pricing-features li::before { content: '✓'; color: var(--green); font-weight: bold; }
+        .pricing-features li.disabled { color: var(--text-muted); }
+        .pricing-features li.disabled::before { content: '−'; color: var(--text-muted); }
+
+        .pricing-card button { width: 100%; justify-content: center; }
+
+        /* Import/Export options */
+        .import-options, .export-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+
+        .import-option, .export-option {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .import-option:hover, .export-option:hover { border-color: var(--blue); }
+        .import-option.disabled, .export-option.disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .option-icon { font-size: 2rem; margin-bottom: 8px; }
+        .option-title { font-weight: 600; color: var(--text-primary); margin-bottom: 4px; }
+        .option-desc { font-size: 0.75rem; color: var(--text-muted); }
+        .option-tier { font-size: 0.6875rem; padding: 2px 8px; border-radius: 8px; margin-top: 8px; display: inline-block; }
+
+        /* Auth forms */
+        .auth-form { max-width: 400px; margin: 0 auto; }
+        .auth-form .form-group { margin-bottom: 16px; }
+        .auth-tabs { display: flex; margin-bottom: 24px; }
+        .auth-tab { flex: 1; padding: 12px; background: transparent; border: none; color: var(--text-muted); cursor: pointer; border-bottom: 2px solid var(--border); }
+        .auth-tab.active { color: var(--text-primary); border-bottom-color: var(--green); }
+
+        /* Spinner */
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .spinner { width: 14px; height: 14px; border: 2px solid var(--border); border-top-color: var(--blue); border-radius: 50%; animation: spin 0.8s linear infinite; }
+
+        /* File drop zone */
+        .drop-zone {
+            border: 2px dashed var(--border-light);
+            border-radius: 12px;
+            padding: 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .drop-zone:hover, .drop-zone.dragover { border-color: var(--blue); background: var(--blue-dim); }
+        .drop-zone-icon { font-size: 3rem; margin-bottom: 16px; }
+        .drop-zone-text { color: var(--text-muted); }
+        .drop-zone-text strong { color: var(--blue); }
+
+        /* Pro badge */
+        .pro-badge {
+            background: var(--purple-dim);
+            color: var(--purple);
+            font-size: 0.5rem;
+            padding: 2px 6px;
+            border-radius: 4px;
+            margin-left: 6px;
+            vertical-align: middle;
+        }
+
+        /* Hidden */
+        .hidden { display: none !important; }
+
+        /* Refresh indicator */
+        .refresh-indicator { font-size: 0.6875rem; color: var(--text-muted); }
+        .refresh-indicator.loading { color: var(--yellow); }
+
+        /* Actions */
+        .actions { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="header-left">
+                <div class="logo">
+                    <div class="logo-icon">📊</div>
+                    BTCLoanTracker
+                </div>
+                <div class="price-badge">
+                    <span class="label">BTC</span>
+                    <span class="value" id="header-btc-price">$--</span>
+                    <span id="btc-change" class="positive">--</span>
+                </div>
+                <span class="refresh-indicator" id="refresh-status">Last updated: --</span>
+            </div>
+            <div class="header-actions">
+                <div class="user-menu" id="user-menu">
+                    <span class="user-tier tier-free" id="user-tier-badge">Free</span>
+                    <button class="secondary small" onclick="openModal('auth-modal')" id="login-btn">Log In</button>
+                    <button class="brand small" onclick="openModal('pricing-modal')">Upgrade</button>
+                </div>
+            </div>
+        </header>
+
+        <div class="tabs">
+            <button class="tab active" onclick="switchTab('dashboard')">Dashboard</button>
+            <button class="tab" onclick="switchTab('btc-loan')">BTC Loan</button>
+            <button class="tab" onclick="switchTab('high-yield')">High Yield Weekly</button>
+            <button class="tab" onclick="switchTab('stabilizers')">Stabilizers Monthly</button>
+            <button class="tab" onclick="switchTab('growth')">Growth Quarterly</button>
+            <button class="tab" onclick="switchTab('dividends-log')">Dividends Log</button>
+            <button class="tab" onclick="switchTab('import-export')">Import / Export</button>
+            <button class="tab" onclick="switchTab('settings')">Settings</button>
+        </div>
+
+        <!-- Dashboard Tab -->
+        <div id="dashboard" class="tab-content active">
+            <div class="section">
+                <div class="section-header">
+                    <span class="section-title">Portfolio Snapshot</span>
+                    <button class="secondary small" onclick="refreshPrices()" id="refresh-btn">
+                        <span>↻</span> Refresh Prices
+                    </button>
+                </div>
+                <div class="grid-4">
+                    <div class="card">
+                        <div class="metric-label">Total Market Value</div>
+                        <div class="metric-big" id="snap-market-value">$0</div>
+                        <div class="metric-sub" id="snap-market-change"></div>
+                    </div>
+                    <div class="card">
+                        <div class="metric-label">Cost Basis</div>
+                        <div class="metric-big" id="snap-cost-basis">$0</div>
+                    </div>
+                    <div class="card">
+                        <div class="metric-label">Unrealized Gain/Loss</div>
+                        <div class="metric-big" id="snap-unrealized">$0</div>
+                        <div class="metric-sub" id="snap-unrealized-pct"></div>
+                    </div>
+                    <div class="card">
+                        <div class="metric-label">Total Dividends Received</div>
+                        <div class="metric-big positive" id="snap-dividends">$0</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="section">
+                <div class="section-header">
+                    <span class="section-title">Performance & Income</span>
+                </div>
+                <div class="two-col">
+                    <div>
+                        <div class="card" style="margin-bottom: 16px;">
+                            <div class="card-header">
+                                <span class="card-title">Loan & Wheel Performance</span>
+                                <span class="card-badge badge-blue" id="perf-badge">Active</span>
+                            </div>
+                            <div class="metric">
+                                <div class="metric-row">
+                                    <span class="metric-label">BTC Loan Locked Price</span>
+                                    <span class="metric-value" id="perf-locked-price">$0</span>
+                                </div>
+                            </div>
+                            <div class="metric">
+                                <div class="metric-row">
+                                    <span class="metric-label">Current BTC Price</span>
+                                    <span class="metric-value">
+                                        <span id="perf-current-btc">$0</span>
+                                        <span class="card-badge" id="perf-btc-badge">--</span>
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="divider"></div>
+                            <div class="metric">
+                                <div class="metric-row">
+                                    <span class="metric-label">Wheel Total Return</span>
+                                    <span class="metric-value" id="perf-wheel-return">$0</span>
+                                </div>
+                            </div>
+                            <div class="metric">
+                                <div class="metric-row">
+                                    <span class="metric-label">% Return on Loan</span>
+                                    <span class="metric-value" id="perf-return-pct">0%</span>
+                                </div>
+                                <div class="progress-container">
+                                    <div class="progress-bar">
+                                        <div class="progress-fill green" id="return-progress" style="width: 0%"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-header">
+                                <span class="card-title">
+                                    <span class="tooltip-trigger">
+                                        Wheel Safety Score
+                                        <span class="tooltip-content">How much BTC can drop before liquidation</span>
+                                    </span>
+                                </span>
+                                <span class="card-badge" id="safety-badge">--</span>
+                            </div>
+                            <div class="safety-gauge">
+                                <div class="gauge-visual">
+                                    <div class="gauge-marker" id="safety-marker" style="left: 50%"></div>
+                                </div>
+                                <div class="gauge-value" id="safety-score-value">--</div>
+                            </div>
+                            <div class="metric" style="margin-top: 16px;">
+                                <div class="metric-row">
+                                    <span class="metric-label">BTC Drop to Liquidation</span>
+                                    <span class="metric-value" id="drop-to-liq">--</span>
+                                </div>
+                            </div>
+                            <div class="metric">
+                                <div class="metric-row">
+                                    <span class="metric-label">Net Positive Weekly</span>
+                                    <span class="metric-value" id="net-positive-weekly">$0</span>
+                                </div>
+                            </div>
+                            <div class="metric">
+                                <div class="metric-row">
+                                    <span class="metric-label">Interest as % of Dividends</span>
+                                    <span class="metric-value" id="interest-div-pct">0%</span>
+                                </div>
+                                <div class="progress-container">
+                                    <div class="progress-bar">
+                                        <div class="progress-fill" id="interest-progress" style="width: 0%"></div>
+                                    </div>
+                                    <div class="progress-labels">
+                                        <span>Good</span>
+                                        <span>Risk</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="card" style="margin-bottom: 16px;">
+                            <div class="card-header">
+                                <span class="card-title">Income & Run Rate</span>
+                            </div>
+                            <div class="metric">
+                                <div class="metric-row">
+                                    <span class="metric-label">Weekly Dividends (Last 7 Days)</span>
+                                    <span class="metric-value positive" id="income-weekly">$0</span>
+                                </div>
+                                <div class="sparkline-container">
+                                    <canvas id="weeklySparkline"></canvas>
+                                </div>
+                            </div>
+                            <div class="divider"></div>
+                            <div class="metric">
+                                <div class="metric-row">
+                                    <span class="metric-label">Monthly Dividends</span>
+                                    <span class="metric-value">
+                                        <span id="income-monthly">$0</span>
+                                        <span id="monthly-trend"></span>
+                                    </span>
+                                </div>
+                                <div class="sparkline-container">
+                                    <canvas id="monthlySparkline"></canvas>
+                                </div>
+                            </div>
+                            <div class="divider"></div>
+                            <div class="metric">
+                                <div class="metric-row">
+                                    <span class="metric-label">Projected Annual Run Rate</span>
+                                    <span class="metric-value" id="income-annual">$0</span>
+                                </div>
+                            </div>
+                            <div class="metric">
+                                <div class="metric-row">
+                                    <span class="metric-label">Daily Run Rate</span>
+                                    <span class="metric-value" id="income-daily">$0</span>
+                                </div>
+                            </div>
+                            <div class="metric">
+                                <div class="metric-row">
+                                    <span class="metric-label">Run Rate vs Cost Basis</span>
+                                    <span class="metric-value" id="run-rate-yield">0%</span>
+                                </div>
+                                <div class="progress-container">
+                                    <div class="progress-bar">
+                                        <div class="progress-fill blue" id="yield-progress" style="width: 0%"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-header">
+                                <span class="card-title">Dividend Sources</span>
+                            </div>
+                            <div class="category-bar">
+                                <div class="category-segment" id="cat-hy" style="background: var(--green); width: 60%"></div>
+                                <div class="category-segment" id="cat-stab" style="background: var(--blue); width: 25%"></div>
+                                <div class="category-segment" id="cat-growth" style="background: var(--orange); width: 15%"></div>
+                            </div>
+                            <div class="category-legend">
+                                <div class="legend-item">
+                                    <div class="legend-dot" style="background: var(--green)"></div>
+                                    <span>High Yield <span id="cat-hy-pct">60%</span></span>
+                                </div>
+                                <div class="legend-item">
+                                    <div class="legend-dot" style="background: var(--blue)"></div>
+                                    <span>Stabilizers <span id="cat-stab-pct">25%</span></span>
+                                </div>
+                                <div class="legend-item">
+                                    <div class="legend-dot" style="background: var(--orange)"></div>
+                                    <span>Growth <span id="cat-growth-pct">15%</span></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="section">
+                <div class="section-header">
+                    <span class="section-title">Insights</span>
+                </div>
+                <div id="insights-container"></div>
+            </div>
+
+            <div class="section">
+                <div class="section-header">
+                    <span class="section-title">Dividend Growth Trend</span>
+                </div>
+                <div class="two-col">
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">Monthly Dividends with Forecast</span>
+                        </div>
+                        <div class="chart-container tall">
+                            <canvas id="dividendChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">Benchmarks</span>
+                        </div>
+                        <div class="benchmark">
+                            <span class="benchmark-label">BTC Price Change Since Lock</span>
+                            <span class="benchmark-value" id="bench-btc-change">--</span>
+                        </div>
+                        <div class="benchmark">
+                            <span class="benchmark-label">Run Rate % of Cost Basis</span>
+                            <span class="benchmark-value" id="bench-run-rate">--</span>
+                        </div>
+                        <div class="benchmark">
+                            <span class="benchmark-label">Loan Payoff Progress</span>
+                            <span class="benchmark-value" id="bench-payoff">--</span>
+                        </div>
+                        <div class="benchmark">
+                            <span class="benchmark-label">Days to Cover Loan</span>
+                            <span class="benchmark-value" id="bench-days-payoff">--</span>
+                        </div>
+                        <div class="benchmark">
+                            <span class="benchmark-label">MoM Dividend Growth</span>
+                            <span class="benchmark-value" id="bench-mom-growth">--</span>
+                        </div>
+                        <div class="benchmark">
+                            <span class="benchmark-label">3-Month Avg Dividends</span>
+                            <span class="benchmark-value" id="bench-3mo-avg">--</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="section">
+                <div class="section-header">
+                    <span class="section-title">Section Breakdown</span>
+                </div>
+                <div class="grid-3">
+                    <div class="card">
+                        <div class="card-title">High Yield Weekly</div>
+                        <div class="metric-big" id="sect-hy-value">$0</div>
+                        <div class="metric-sub">Market Value</div>
+                    </div>
+                    <div class="card">
+                        <div class="card-title">Stabilizers Monthly</div>
+                        <div class="metric-big" id="sect-stab-value">$0</div>
+                        <div class="metric-sub">Market Value</div>
+                    </div>
+                    <div class="card">
+                        <div class="card-title">Growth Quarterly</div>
+                        <div class="metric-big" id="sect-growth-value">$0</div>
+                        <div class="metric-sub">Market Value</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- BTC Loan Tab -->
+        <div id="btc-loan" class="tab-content">
+            <div class="two-col">
+                <div class="card">
+                    <div class="card-title" style="margin-bottom: 16px;">Loan Overview</div>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>Current BTC Price</label>
+                            <input type="number" id="btc-current-price" value="97500" onchange="updateLoanCalculations()">
+                        </div>
+                        <div class="form-group">
+                            <label>Loan Start Date</label>
+                            <input type="date" id="btc-start-date" value="2024-12-01" onchange="updateLoanCalculations()">
+                        </div>
+                        <div class="form-group">
+                            <label>Loan Start BTC Price</label>
+                            <input type="number" id="btc-start-price" value="95000" onchange="updateLoanCalculations()">
+                        </div>
+                        <div class="form-group">
+                            <label>Initial Loan Amount</label>
+                            <input type="number" id="btc-initial-loan" value="50000" onchange="updateLoanCalculations()">
+                        </div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-title" style="margin-bottom: 16px;">Current Status</div>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>Current Loan Owed</label>
+                            <input type="number" id="btc-loan-owed" value="50250" onchange="updateLoanCalculations()">
+                        </div>
+                        <div class="form-group">
+                            <label>Collateral BTC</label>
+                            <input type="number" id="btc-collateral" value="1.5" step="0.001" onchange="updateLoanCalculations()">
+                        </div>
+                        <div class="form-group">
+                            <label>Interest Rate (APR %)</label>
+                            <input type="number" id="btc-interest-rate" value="12.5" step="0.1" onchange="updateLoanCalculations()">
+                        </div>
+                        <div class="form-group">
+                            <label>Unapplied USDC</label>
+                            <input type="number" id="btc-unapplied-usdc" value="0" onchange="updateLoanCalculations()">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid-4" style="margin-top: 16px;">
+                <div class="card">
+                    <div class="metric-label">Collateral Value</div>
+                    <div class="metric-big" id="btc-collateral-value">$0</div>
+                </div>
+                <div class="card">
+                    <div class="metric-label">Current LTV%</div>
+                    <div class="metric-big" id="btc-ltv">0%</div>
+                </div>
+                <div class="card">
+                    <div class="metric-label">Liquidation Price</div>
+                    <div class="metric-big negative" id="btc-liquidation">$0</div>
+                </div>
+                <div class="card">
+                    <div class="metric-label">Monthly Interest</div>
+                    <div class="metric-big" id="btc-monthly-interest">$0</div>
+                </div>
+            </div>
+
+            <div class="card" style="margin-top: 24px;">
+                <div class="card-header">
+                    <span class="card-title">Variable Interest Rate Tracking</span>
+                    <button class="small" onclick="addInterestEntry()">+ Add Entry</button>
+                </div>
+                <div class="table-container scroll-table">
+                    <table>
+                        <thead>
+                            <tr><th>Date</th><th>APR%</th><th>BTC Price</th><th>Owed</th><th>Unapplied</th><th>Projected</th><th>LTV%</th><th></th></tr>
+                        </thead>
+                        <tbody id="interestTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="card" style="margin-top: 24px;">
+                <div class="card-title" style="margin-bottom: 16px;">Interest Rate Trend</div>
+                <div class="chart-container">
+                    <canvas id="interestChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- High Yield Weekly Tab -->
+        <div id="high-yield" class="tab-content">
+            <div class="summary-row">
+                <div class="summary-card">
+                    <div class="summary-label">Total Market Value</div>
+                    <div class="summary-value" id="hy-total-value">$0</div>
+                </div>
+                <div class="summary-card">
+                    <div class="summary-label">Total Weekly Dividends</div>
+                    <div class="summary-value positive" id="hy-total-dividends">$0</div>
+                </div>
+                <div class="summary-card">
+                    <div class="summary-label">Total Unrealized G/L</div>
+                    <div class="summary-value" id="hy-total-gl">$0</div>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">High Yield Weekly Positions</span>
+                    <button class="small" onclick="addStock('highYield')">+ Add Stock</button>
+                </div>
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr><th>Ticker</th><th>Shares</th><th>Price</th><th>Market Value</th><th>Cost Basis</th><th>Unrealized</th><th>Div/Share</th><th>Freq</th><th>Weekly Div</th><th>Total Return</th><th></th></tr>
+                        </thead>
+                        <tbody id="highYieldBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Stabilizers Monthly Tab -->
+        <div id="stabilizers" class="tab-content">
+            <div class="summary-row">
+                <div class="summary-card">
+                    <div class="summary-label">Total Market Value</div>
+                    <div class="summary-value" id="stab-total-value">$0</div>
+                </div>
+                <div class="summary-card">
+                    <div class="summary-label">Total Monthly Dividends</div>
+                    <div class="summary-value positive" id="stab-total-dividends">$0</div>
+                </div>
+                <div class="summary-card">
+                    <div class="summary-label">Total Unrealized G/L</div>
+                    <div class="summary-value" id="stab-total-gl">$0</div>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">Stabilizer Positions</span>
+                    <button class="small" onclick="addStock('stabilizers')">+ Add Stock</button>
+                </div>
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr><th>Ticker</th><th>Shares</th><th>Price</th><th>Market Value</th><th>Cost Basis</th><th>Unrealized</th><th>Div/Share</th><th>Freq</th><th>Monthly Div</th><th>Total Return</th><th></th></tr>
+                        </thead>
+                        <tbody id="stabilizersBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Growth Quarterly Tab -->
+        <div id="growth" class="tab-content">
+            <div class="summary-row">
+                <div class="summary-card">
+                    <div class="summary-label">Total Market Value</div>
+                    <div class="summary-value" id="growth-total-value">$0</div>
+                </div>
+                <div class="summary-card">
+                    <div class="summary-label">Total Quarterly Dividends</div>
+                    <div class="summary-value positive" id="growth-total-dividends">$0</div>
+                </div>
+                <div class="summary-card">
+                    <div class="summary-label">Total Unrealized G/L</div>
+                    <div class="summary-value" id="growth-total-gl">$0</div>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">Growth Positions</span>
+                    <button class="small" onclick="addStock('growth')">+ Add Stock</button>
+                </div>
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr><th>Ticker</th><th>Shares</th><th>Price</th><th>Market Value</th><th>Cost Basis</th><th>Unrealized</th><th>Div/Share</th><th>Freq</th><th>Quarterly Div</th><th>Total Return</th><th></th></tr>
+                        </thead>
+                        <tbody id="growthBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Dividends Log Tab -->
+        <div id="dividends-log" class="tab-content">
+            <div class="card" style="margin-bottom: 24px;">
+                <div class="card-title" style="margin-bottom: 16px;">Log New Dividend</div>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Dividend Date</label>
+                        <input type="date" id="div-date">
+                    </div>
+                    <div class="form-group">
+                        <label>Ticker</label>
+                        <select id="div-ticker"><option value="">Select...</option></select>
+                    </div>
+                    <div class="form-group">
+                        <label>Dividend Amount</label>
+                        <input type="number" id="div-amount" step="0.01" placeholder="0.00">
+                    </div>
+                    <div class="form-group">
+                        <label>Notes</label>
+                        <input type="text" id="div-notes" placeholder="Optional notes">
+                    </div>
+                </div>
+                <button onclick="logDividend()">+ Log Dividend</button>
+            </div>
+            <div class="summary-row">
+                <div class="summary-card">
+                    <div class="summary-label">Total Dividends</div>
+                    <div class="summary-value positive" id="log-total-dividends">$0</div>
+                </div>
+                <div class="summary-card">
+                    <div class="summary-label">This Month</div>
+                    <div class="summary-value" id="log-this-month">$0</div>
+                </div>
+                <div class="summary-card">
+                    <div class="summary-label">Total Entries</div>
+                    <div class="summary-value" id="log-entry-count">0</div>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-title" style="margin-bottom: 16px;">Dividend History</div>
+                <div class="table-container scroll-table" style="max-height: 500px;">
+                    <table>
+                        <thead>
+                            <tr><th>Timestamp</th><th>Date</th><th>Ticker</th><th>Amount</th><th>Month</th><th>Notes</th><th></th></tr>
+                        </thead>
+                        <tbody id="dividendsLogBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Import/Export Tab -->
+        <div id="import-export" class="tab-content">
+            <div class="two-col">
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">Import Data</span>
+                    </div>
+
+                    <div class="drop-zone" id="drop-zone" onclick="document.getElementById('file-input').click()">
+                        <div class="drop-zone-icon">📁</div>
+                        <div class="drop-zone-text">
+                            Drag & drop files here or <strong>browse</strong>
+                        </div>
+                        <div class="drop-zone-text" style="margin-top: 8px; font-size: 0.75rem;">
+                            Supports CSV, XLSX, and broker exports
+                        </div>
+                        <input type="file" id="file-input" style="display: none;" accept=".csv,.xlsx,.xls" onchange="handleFileImport(event)">
+                    </div>
+
+                    <div style="margin-top: 24px;">
+                        <div class="import-options">
+                            <div class="import-option" onclick="document.getElementById('file-input').click()">
+                                <div class="option-icon">📄</div>
+                                <div class="option-title">CSV File</div>
+                                <div class="option-desc">Import dividend or position data</div>
+                            </div>
+                            <div class="import-option" onclick="document.getElementById('file-input').click()">
+                                <div class="option-icon">📊</div>
+                                <div class="option-title">Excel (XLSX)</div>
+                                <div class="option-desc">Import from spreadsheets</div>
+                            </div>
+                            <div class="import-option tier-gate" data-tier="standard" onclick="openGoogleSheetsImport()">
+                                <div class="option-icon">📋</div>
+                                <div class="option-title">Google Sheets</div>
+                                <div class="option-desc">Connect via URL</div>
+                                <span class="option-tier badge-blue">Standard+</span>
+                            </div>
+                            <div class="import-option tier-gate" data-tier="pro" onclick="openBrokerImport()">
+                                <div class="option-icon">🏦</div>
+                                <div class="option-title">Broker Export</div>
+                                <div class="option-desc">Robinhood, Fidelity, Schwab</div>
+                                <span class="option-tier badge-purple">Pro</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">Export Data</span>
+                    </div>
+                    <div class="export-options">
+                        <div class="export-option" onclick="exportDividendHistory()">
+                            <div class="option-icon">📜</div>
+                            <div class="option-title">Dividend History</div>
+                            <div class="option-desc">Full CSV of all dividends</div>
+                        </div>
+                        <div class="export-option tier-gate" data-tier="standard" onclick="exportIncomeReport()">
+                            <div class="option-icon">📈</div>
+                            <div class="option-title">Income Reports</div>
+                            <div class="option-desc">Weekly/Monthly summaries</div>
+                            <span class="option-tier badge-blue">Standard+</span>
+                        </div>
+                        <div class="export-option tier-gate" data-tier="standard" onclick="exportWheelLog()">
+                            <div class="option-icon">🎯</div>
+                            <div class="option-title">Wheel Trade Log</div>
+                            <div class="option-desc">Position history & returns</div>
+                            <span class="option-tier badge-blue">Standard+</span>
+                        </div>
+                        <div class="export-option tier-gate" data-tier="pro" onclick="exportLoanProjections()">
+                            <div class="option-icon">📊</div>
+                            <div class="option-title">Loan Projections</div>
+                            <div class="option-desc">Payoff timeline & scenarios</div>
+                            <span class="option-tier badge-purple">Pro</span>
+                        </div>
+                        <div class="export-option tier-gate" data-tier="standard" onclick="exportTaxCSV()">
+                            <div class="option-icon">🧾</div>
+                            <div class="option-title">Tax-Friendly CSV</div>
+                            <div class="option-desc">For your accountant</div>
+                            <span class="option-tier badge-blue">Standard+</span>
+                        </div>
+                        <div class="export-option tier-gate" data-tier="pro" onclick="exportPDFSnapshot()">
+                            <div class="option-icon">📑</div>
+                            <div class="option-title">PDF Snapshot</div>
+                            <div class="option-desc">Dashboard screenshot</div>
+                            <span class="option-tier badge-purple">Pro</span>
+                        </div>
+                    </div>
+
+                    <div class="divider" style="margin: 24px 0;"></div>
+
+                    <div class="card-header">
+                        <span class="card-title">Quick Export</span>
+                    </div>
+                    <div class="actions">
+                        <button class="secondary" onclick="exportAllData()">Export All Data (JSON)</button>
+                        <button class="secondary" onclick="document.getElementById('importFile').click()">
+                            Import JSON Backup
+                        </button>
+                        <input type="file" id="importFile" style="display:none" accept=".json" onchange="importJSONData(event)">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Settings Tab -->
+        <div id="settings" class="tab-content">
+            <div class="two-col">
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">Stock Price API</span>
+                        <span class="card-badge badge-green" id="api-status">Connected</span>
+                    </div>
+                    <p style="color: var(--text-muted); font-size: 0.875rem; margin-bottom: 16px;">
+                        Enter your Finnhub API key for real-time stock prices.
+                        <a href="https://finnhub.io/register" target="_blank" style="color: var(--blue);">Get a free key</a>
+                    </p>
+                    <div class="form-group" style="margin-bottom: 16px;">
+                        <label>Finnhub API Key</label>
+                        <input type="password" id="finnhub-api-key" placeholder="Enter your API key">
+                    </div>
+                    <button onclick="saveApiKey()">Save API Key</button>
+                    <button class="secondary" onclick="testApiKey()" style="margin-left: 8px;">Test Connection</button>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">Auto-Refresh Settings</span>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 16px;">
+                        <label>Refresh Interval</label>
+                        <select id="refresh-interval" onchange="saveSettings()">
+                            <option value="0">Manual only</option>
+                            <option value="60">Every minute</option>
+                            <option value="300">Every 5 minutes</option>
+                            <option value="900">Every 15 minutes</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>
+                            <input type="checkbox" id="auto-refresh-btc" onchange="saveSettings()">
+                            Auto-refresh BTC price
+                        </label>
+                    </div>
+                    <div class="form-group tier-gate" data-tier="standard">
+                        <label>
+                            <input type="checkbox" id="auto-refresh-stocks" onchange="saveSettings()">
+                            Auto-refresh stock prices <span class="pro-badge">Standard+</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">Subscription</span>
+                    </div>
+                    <div id="subscription-info">
+                        <p style="color: var(--text-muted); margin-bottom: 16px;">
+                            You're on the <strong>Free</strong> plan.
+                        </p>
+                        <button class="brand" onclick="openModal('pricing-modal')">Upgrade to Pro</button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">Data Management</span>
+                    </div>
+                    <div class="actions" style="flex-direction: column; align-items: flex-start;">
+                        <button class="secondary" onclick="exportAllData()">Backup All Data</button>
+                        <button class="danger" onclick="clearAllData()" style="margin-top: 8px;">Clear All Data</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pricing Modal -->
+    <div class="modal-overlay" id="pricing-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title">Choose Your Plan</h2>
+                <button class="modal-close" onclick="closeModal('pricing-modal')">×</button>
+            </div>
+            <div class="pricing-grid">
+                <div class="pricing-card">
+                    <div class="pricing-tier">Free Tier</div>
+                    <div class="pricing-price">$0<span>/mo</span></div>
+                    <div class="pricing-desc">For beginners who want to try the dashboard</div>
+                    <ul class="pricing-features">
+                        <li>Manual data entry</li>
+                        <li>Basic dashboard</li>
+                        <li>Limited import/export</li>
+                        <li>5 tickers auto-refresh</li>
+                        <li>BTC price tracking</li>
+                        <li class="disabled">Full export reports</li>
+                        <li class="disabled">Broker imports</li>
+                    </ul>
+                    <button class="secondary" disabled>Current Plan</button>
+                </div>
+
+                <div class="pricing-card popular">
+                    <div class="pricing-tier">BTCLoanTracker Standard</div>
+                    <div class="pricing-price">$9<span>/mo</span></div>
+                    <div class="pricing-desc">For dividend investors and wheel traders</div>
+                    <ul class="pricing-features">
+                        <li>Unlimited tickers</li>
+                        <li>Full dashboard</li>
+                        <li>Auto price refresh</li>
+                        <li>CSV/XLSX import/export</li>
+                        <li>Google Sheets sync</li>
+                        <li>Wheel Score & Safety Score</li>
+                        <li>BTC loan tracking</li>
+                        <li>Monthly income reports</li>
+                        <li>Tax-friendly exports</li>
+                    </ul>
+                    <button class="brand" onclick="subscribe('standard')">Subscribe — $9/mo</button>
+                </div>
+
+                <div class="pricing-card">
+                    <div class="pricing-tier">BTCLoanTracker Pro</div>
+                    <div class="pricing-price">$19<span>/mo</span></div>
+                    <div class="pricing-desc">For serious traders and portfolio managers</div>
+                    <ul class="pricing-features">
+                        <li>Everything in Standard</li>
+                        <li>Broker imports (Robinhood, etc.)</li>
+                        <li>PDF dashboard snapshots</li>
+                        <li>Loan payoff projections</li>
+                        <li>Advanced analytics</li>
+                        <li>Priority support</li>
+                        <li>API access</li>
+                        <li>Custom alerts (coming soon)</li>
+                    </ul>
+                    <button onclick="subscribe('pro')">Subscribe — $19/mo</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Auth Modal -->
+    <div class="modal-overlay" id="auth-modal">
+        <div class="modal" style="max-width: 450px;">
+            <div class="modal-header">
+                <h2 class="modal-title">Welcome to BTCLoanTracker</h2>
+                <button class="modal-close" onclick="closeModal('auth-modal')">×</button>
+            </div>
+            <div class="auth-tabs">
+                <button class="auth-tab active" onclick="switchAuthTab('login')">Log In</button>
+                <button class="auth-tab" onclick="switchAuthTab('signup')">Sign Up</button>
+            </div>
+            <div id="login-form" class="auth-form">
+                <div class="form-group">
+                    <label>Email</label>
+                    <input type="email" id="login-email" placeholder="you@example.com">
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <input type="password" id="login-password" placeholder="••••••••">
+                </div>
+                <button style="width: 100%; margin-top: 16px;" onclick="handleLogin()">Log In</button>
+                <p style="text-align: center; margin-top: 16px; color: var(--text-muted); font-size: 0.875rem;">
+                    <a href="#" style="color: var(--blue);">Forgot password?</a>
+                </p>
+            </div>
+            <div id="signup-form" class="auth-form hidden">
+                <div class="form-group">
+                    <label>Email</label>
+                    <input type="email" id="signup-email" placeholder="you@example.com">
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <input type="password" id="signup-password" placeholder="Min 8 characters">
+                </div>
+                <div class="form-group">
+                    <label>Confirm Password</label>
+                    <input type="password" id="signup-confirm" placeholder="••••••••">
+                </div>
+                <button style="width: 100%; margin-top: 16px;" onclick="handleSignup()">Create Account</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Google Sheets Modal -->
+    <div class="modal-overlay" id="gsheets-modal">
+        <div class="modal" style="max-width: 500px;">
+            <div class="modal-header">
+                <h2 class="modal-title">Import from Google Sheets</h2>
+                <button class="modal-close" onclick="closeModal('gsheets-modal')">×</button>
+            </div>
+            <div class="form-group" style="margin-bottom: 16px;">
+                <label>Google Sheets URL</label>
+                <input type="url" id="gsheets-url" placeholder="https://docs.google.com/spreadsheets/d/...">
+            </div>
+            <p style="color: var(--text-muted); font-size: 0.875rem; margin-bottom: 16px;">
+                Make sure your sheet is publicly accessible or shared with view access.
+            </p>
+            <button onclick="importGoogleSheets()">Import Data</button>
+        </div>
+    </div>
+
+    <script src="/js/app.js"></script>
+    <script>
+        // Register Service Worker for PWA
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js')
+                    .then(reg => console.log('BTCLoanTracker SW registered'))
+                    .catch(err => console.log('SW registration failed:', err));
+            });
+        }
+    </script>
+</body>
+</html>
